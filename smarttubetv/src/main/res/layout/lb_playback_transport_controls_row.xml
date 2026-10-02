@@ -141,10 +141,23 @@
             </RelativeLayout>
         </RelativeLayout>
 
+        <!--
+            GRTubeYou: the timeline is narrower than the rest of the overlay.
+
+            layout_margin rather than padding on the parent, because the background IS the
+            plate: a background fills the view's bounds, so the only way to make the plate
+            stop earlier is to make the view stop earlier. Margins do exactly that and leave
+            the SeekBar itself filling what is left, so the track and the knob are unaffected.
+
+            Height, radius and the background drawable are all untouched - the request was to
+            shorten it, not to restyle or thicken it.
+        -->
         <com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.misc.SeekBar
             android:id="@+id/playback_progress"
             android:layout_width="match_parent"
             android:layout_height="@dimen/lb_playback_transport_progressbar_height"
+            android:layout_marginStart="@dimen/grtubeyou_control_timeline_inset_horizontal"
+            android:layout_marginEnd="@dimen/grtubeyou_control_timeline_inset_horizontal"
             android:background="@drawable/grtubeyou_player_seekbar_background"
             android:focusable="true"
             android:focusableInTouchMode="true" />

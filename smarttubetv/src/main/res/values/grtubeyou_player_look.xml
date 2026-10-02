@@ -86,6 +86,34 @@
     <dimen name="grtubeyou_control_radius_timeline">15dp</dimen>
 
     <!--
+        How much narrower the timeline is than the rest of the overlay.
+
+        The row already sits inside ?attr/browsePaddingStart/End, which is what lines the
+        title, the channel avatar and the time up with the ends of the plate. That padding
+        is small - roughly 2% of a 1080p screen on each side - so the plate read as a bar
+        stretched from edge to edge, with the rest of the overlay hugging it, and the bar
+        became the widest thing in a block that is otherwise compact. The bar was the only
+        element reaching that far, and an element that long stops being a timeline and starts
+        looking like a divider across the screen.
+
+        This is ADDED to browse padding, on the SeekBar only, and NOT folded into
+        browsePaddingStart itself: that padding is shared with the title, the avatar and the
+        time block, so widening it there would have moved every one of them to make one
+        element shorter. The plate now ends well before both screen edges while everything
+        else stays exactly where it was.
+
+        Symmetric on purpose. The seek preview (ThumbsBar) is a separate full-width view whose
+        hero thumbnail is centred on getWidth() / 2 and is not positioned along the bar at all,
+        so the centre of this view is what it aligns to. Equal margins on both sides keep the
+        centre where it is; unequal ones would shift the preview off the knob.
+
+        32dp is roughly one timeline height per side. Any more and the bar stops reading as
+        something you scrub across the width of the screen and starts reading as a short
+        segment floating in the middle of it.
+    -->
+    <dimen name="grtubeyou_control_timeline_inset_horizontal">32dp</dimen>
+
+    <!--
         The channel avatar in the bottom row, and the space around it.
 
         176dp for the avatar is a third of a 540dp-tall panel, and it is the single biggest
