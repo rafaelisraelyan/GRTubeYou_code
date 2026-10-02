@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    GRTubeYou: v21 twin of drawable/lb_control_button_primary.xml - same permanent
+    dark oval, same focus colour, as a ripple. The ripple is bounded by the focus
+    mask, so an unfocused press shows the dark circle only, exactly like the
+    non-v21 version. (minSdk is 21, so this file is the one that actually runs.)
+
+    There is deliberately NO unqualified twin of this file: a drawable/
+    variant with the same name was added and the merger silently dropped it
+    (verified 02.10.2026 via the merge blame log - the v21 file merges from here,
+    the unqualified one merges from nowhere). minSdk 21 means the v21 variant is
+    selected on every supported device, so the twin would be dead weight that
+    only suggests a fallback that does not exist. Do not re-add it.
+-->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/lb_control_button_color">
+
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="#80000000" />
+            <size
+                android:height="@dimen/lb_control_button_diameter"
+                android:width="@dimen/lb_control_button_diameter" />
+        </shape>
+    </item>
+
+    <item android:id="@android:id/mask">
+        <selector android:constantSize="true">
+            <item android:state_focused="true">
+                <shape android:shape="oval">
+                    <!-- Color not used since this is a ripple mask -->
+                    <solid android:color="#000000" />
+                    <size
+                        android:height="@dimen/lb_control_button_diameter"
+                        android:width="@dimen/lb_control_button_diameter" />
+                </shape>
+            </item>
+        </selector>
+    </item>
+
+</ripple>

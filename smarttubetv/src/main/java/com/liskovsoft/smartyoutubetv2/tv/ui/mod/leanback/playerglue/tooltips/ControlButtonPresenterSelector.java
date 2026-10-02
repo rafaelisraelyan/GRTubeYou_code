@@ -85,6 +85,15 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
         int mDefaultIconWidth;
         int mDefaultIconGravity;
         int mDefaultIconMarginStart;
+        /**
+         * GRTubeYou: same for the button view behind the icon (the circle). The pill
+         * halves and only they change it, and holders are recycled across every
+         * button on the row, so the layout values are remembered here to be restored.
+         */
+        int mDefaultButtonWidth;
+        int mDefaultButtonHeight;
+        int mDefaultButtonGravity;
+        int mDefaultButtonMarginStart;
 
         public ActionViewHolder(View view) {
             super(view);
@@ -98,12 +107,26 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
                 mDefaultIconGravity = ((FrameLayout.LayoutParams) lp).gravity;
                 mDefaultIconMarginStart = ((FrameLayout.LayoutParams) lp).leftMargin;
             }
+
+            ViewGroup.LayoutParams blp = mFocusableView.getLayoutParams();
+            mDefaultButtonWidth = blp.width;
+            mDefaultButtonHeight = blp.height;
+            if (blp instanceof FrameLayout.LayoutParams) {
+                mDefaultButtonGravity = ((FrameLayout.LayoutParams) blp).gravity;
+                mDefaultButtonMarginStart = ((FrameLayout.LayoutParams) blp).leftMargin;
+            }
         }
     }
 
     public static class ControlButtonPresenter extends Presenter {
         private int mLayoutResourceId;
         private boolean tooltipsEnabled;
+
+        /**
+         * GRTubeYou: how much bigger the play/pause button draws than its neighbours,
+         * like the reference's larger middle circle.
+         */
+        private static final float PLAY_BUTTON_SCALE = 1.25f;
 
         ControlButtonPresenter(int layoutResourceId) {
             mLayoutResourceId = layoutResourceId;
@@ -155,6 +178,41 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
             } else {
                 vh.mIcon.setImageDrawable(action.getIcon());
                 setIconGeometry(vh, 0, vh.mDefaultIconGravity, 0);
+            }
+
+            // GRTubeYou: like and dislike read as one segmented pill, and play reads
+            // bigger - the two things the reference overlay does that this row does not.
+            //
+            // The pill: the button view (the circle every other button sits in) gets a
+            // half-pill background instead, spanning exactly the icon-plus-number it
+            // sits under, so the count ends up INSIDE the pill. The two buttons overlap
+            // in the row - ControlBar centres sit closer than the view widths - so the
+            // same dark colour on both halves joints them with no seam. The focused
+            // half brightens through its own selector state, which is also what keeps
+            // D-pad focus visible on the pill.
+            //
+            // Play: scaled up on its own centre, like the reference's larger middle
+            // circle. Scale does not move layout (ControlBar measures unscaled), and
+            // the primary row runs the widest margins, so the grown circle keeps its
+            // gap to the neighbours.
+            //
+            // Holders are recycled across every button on both rows, so each branch
+            // restores what the others change: background, image, geometry, scale.
+            long actionId = action.getId();
+            if (actionId == com.liskovsoft.smartyoutubetv2.tv.R.id.action_thumbs_up) {
+                applyPillHalf(vh, com.liskovsoft.smartyoutubetv2.tv.R.drawable.grtubeyou_pill_left);
+            } else if (actionId == com.liskovsoft.smartyoutubetv2.tv.R.id.action_thumbs_down) {
+                applyPillHalf(vh, com.liskovsoft.smartyoutubetv2.tv.R.drawable.grtubeyou_pill_right);
+            } else {
+                restoreButton(vh);
+            }
+
+            if (action instanceof PlaybackControlsRow.PlayPauseAction) {
+                vh.view.setScaleX(PLAY_BUTTON_SCALE);
+                vh.view.setScaleY(PLAY_BUTTON_SCALE);
+            } else {
+                vh.view.setScaleX(1f);
+                vh.view.setScaleY(1f);
             }
 
             if (action instanceof PaddingAction) {
@@ -215,6 +273,78 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
             ActionViewHolder vh = (ActionViewHolder) viewHolder;
             vh.mFocusableView.setOnLongClickListener(listener);
             vh.mIcon.setOnLongClickListener(listener);
+        }
+
+        /**
+         * GRTubeYou: dress the button view as one half of the like/dislike pill.
+         *
+         * <p>The half spans exactly the icon box the badge logic laid out above it -
+         * same width, same start margin - so the thumb and its number sit on the
+         * pill rather than beside it. With no badge the icon box is the layout's
+         * own, and the half falls back to the button's default size, which is a
+         * plain round-ended button rather than anything broken.
+         *
+         * <p>The circle image is removed for the pill's lifetime (the pill carries
+         * its own focused state) and the layout default is put back by
+         * {@link #restoreButton} when the holder is recycled onto another action.
+         */
+        private void applyPillHalf(ActionViewHolder vh, int pillDrawable) {
+            ViewGroup.LayoutParams iconLp = vh.mIcon.getLayoutParams();
+            int span = iconLp.width;
+            int marginStart = vh.mDefaultButtonMarginStart;
+            if (iconLp instanceof FrameLayout.LayoutParams) {
+                marginStart = ((FrameLayout.LayoutParams) iconLp).leftMargin;
+            }
+            if (span <= 0 || span < vh.mDefaultButtonWidth) {
+                span = vh.mDefaultButtonWidth;
+                marginStart = vh.mDefaultButtonMarginStart;
+            }
+
+            // The badge box sits at the top of the 64dp frame while neighbours'
+            // glyphs sit centred. On the full-height pill that would park the thumb
+            // in the pill's upper half, so the box is centred vertically. The badge
+            // branch above recomputes this box on every bind, so nothing leaks into
+            // recycled holders beyond this action.
+            if (iconLp instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams fip = (FrameLayout.LayoutParams) iconLp;
+                if (fip.gravity != (Gravity.CENTER_VERTICAL | Gravity.START)) {
+                    fip.gravity = Gravity.CENTER_VERTICAL | Gravity.START;
+                    vh.mIcon.setLayoutParams(fip);
+                }
+            }
+
+            ((ImageView) vh.mFocusableView).setImageDrawable(null);
+            vh.mFocusableView.setBackgroundResource(pillDrawable);
+
+            ViewGroup.LayoutParams lp = vh.mFocusableView.getLayoutParams();
+            if (lp instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams fp = (FrameLayout.LayoutParams) lp;
+                fp.width = span;
+                fp.height = vh.mDefaultButtonHeight;
+                fp.gravity = Gravity.TOP | Gravity.START;
+                fp.leftMargin = marginStart;
+                vh.mFocusableView.setLayoutParams(fp);
+            }
+        }
+
+        /**
+         * GRTubeYou: undo {@link #applyPillHalf} when a holder moves on to a button
+         * that is not a pill half. The circle image comes back and the button view
+         * returns to the geometry the layout inflated it with.
+         */
+        private void restoreButton(ActionViewHolder vh) {
+            vh.mFocusableView.setBackground(null);
+            ((ImageView) vh.mFocusableView).setImageResource(R.drawable.lb_control_button_primary);
+
+            ViewGroup.LayoutParams lp = vh.mFocusableView.getLayoutParams();
+            if (lp instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams fp = (FrameLayout.LayoutParams) lp;
+                fp.width = vh.mDefaultButtonWidth;
+                fp.height = vh.mDefaultButtonHeight;
+                fp.gravity = vh.mDefaultButtonGravity;
+                fp.leftMargin = vh.mDefaultButtonMarginStart;
+                vh.mFocusableView.setLayoutParams(fp);
+            }
         }
 
         /** GRTubeYou: the number this action wants beside its icon, or null if it wants none. */

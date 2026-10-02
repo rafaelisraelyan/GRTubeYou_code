@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    GRTubeYou: left half of the like/dislike pill. Same two colours as the button
+    circles (dark idle, focus colour on focus), so the pair reads as one segmented
+    control with the circles elsewhere in the row.
+
+    The radius (32dp) is half of lb_control_button_height (64dp): the outer edge is
+    fully round, the inner edge is square so it joints with grtubeyou_pill_right.
+    The two buttons overlap in the row (ControlBar centres are closer than the view
+    widths), so the same colour on both halves makes the joint seamless.
+-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android" android:constantSize="true">
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/lb_control_button_color" />
+            <corners
+                android:topLeftRadius="32dp"
+                android:bottomLeftRadius="32dp"
+                android:topRightRadius="0dp"
+                android:bottomRightRadius="0dp" />
+        </shape>
+    </item>
+    <item android:state_pressed="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/lb_control_button_color" />
+            <corners
+                android:topLeftRadius="32dp"
+                android:bottomLeftRadius="32dp"
+                android:topRightRadius="0dp"
+                android:bottomRightRadius="0dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#80000000" />
+            <corners
+                android:topLeftRadius="32dp"
+                android:bottomLeftRadius="32dp"
+                android:topRightRadius="0dp"
+                android:bottomRightRadius="0dp" />
+        </shape>
+    </item>
+</selector>

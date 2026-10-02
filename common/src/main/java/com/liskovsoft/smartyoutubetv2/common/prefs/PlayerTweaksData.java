@@ -863,6 +863,31 @@ public class PlayerTweaksData implements ProfileChangeListener {
         if (mPlayerButtons == PLAYER_BUTTON_DEFAULT_GRTUBEYOU_V1) {
             mPlayerButtons = PLAYER_BUTTON_DEFAULT;
         }
+
+        // GRTubeYou: the stats button ("Информация для админов") used to sit on the row
+        // where the quality button belongs. Anyone holding stats but not quality gets the
+        // swap: stats off, quality on. Both flags keep gating their buttons, so stats stays
+        // one tap away in Settings -> Player -> Buttons for whoever wants it back.
+        //
+        // The deliberate trade-off, stated plainly: a viewer who switched quality OFF on
+        // purpose AND switched stats ON will get quality back. That combination is
+        // self-contradictory (it asks for the admin panel instead of the resolution
+        // picker), and enumerating exact masks cannot cover every stored set the way the
+        // two migrations above could, so the bit test wins over another mask list.
+        mPlayerButtons = migrateStatsToQuality(mPlayerButtons);
+    }
+
+    /**
+     * GRTubeYou: swap the stats button for the quality button in a stored button set.
+     *
+     * <p>Pure so it can be unit-tested: PlayerTweaksData needs an AppPrefs, a test does not.
+     */
+    static int migrateStatsToQuality(int storedButtons) {
+        if ((storedButtons & PLAYER_BUTTON_VIDEO_STATS) != 0
+                && (storedButtons & PLAYER_BUTTON_HIGH_QUALITY) == 0) {
+            storedButtons = (storedButtons & ~PLAYER_BUTTON_VIDEO_STATS) | PLAYER_BUTTON_HIGH_QUALITY;
+        }
+        return storedButtons;
     }
 
     @Override

@@ -13,9 +13,10 @@
     read as part of the same block. The brief for this pass is a thin desktop/video overlay -
     not a television UI - so everything above comes down.
 
-    24 / 13 / 12 rather than one dramatic drop. The gaps matter as much as the numbers: the title
+    24 / 13 / 13 rather than one dramatic drop. The title
     has to stay clearly the title, and the metadata has to stay readable at a glance from a sofa
-    without competing with the picture.
+    without competing with the picture. The chapter matches the metadata - the reference puts
+    them at the same weight, and the hierarchy comes from reading order.
 
     Only size, colour and weight move. Max lines, ellipsize, includeFontPadding and the
     ResizingTextView settings stay exactly as they are - changing the look must not change how a
@@ -47,10 +48,13 @@
         <item name="android:textAppearance">@style/App.Player.MetadataAppearance</item>
     </style>
 
-    <!-- The description: the quietest of the three, and dimmer than the metadata on purpose. -->
+    <!-- The description: same size and colour as the metadata, like the reference
+        overlay's chapter line. It stays below the metadata in reading order, so the
+        hierarchy (title > metadata = chapter) comes from position, not from making
+        the line smaller still. -->
     <style name="App.Player.ChapterAppearance" parent="TextAppearance.Leanback.DetailsDescriptionBody">
-        <item name="android:textSize">12sp</item>
-        <item name="android:textColor">#8CFFFFFF</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">#B8FFFFFF</item>
         <item name="android:fontFamily">sans-serif</item>
     </style>
 
