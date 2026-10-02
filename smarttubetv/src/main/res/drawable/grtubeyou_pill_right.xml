@@ -10,8 +10,8 @@
             <corners
                 android:topLeftRadius="0dp"
                 android:bottomLeftRadius="0dp"
-                android:topRightRadius="32dp"
-                android:bottomRightRadius="32dp" />
+                android:topRightRadius="@dimen/grtubeyou_control_radius_secondary"
+                android:bottomRightRadius="@dimen/grtubeyou_control_radius_secondary" />
         </shape>
     </item>
     <item android:state_pressed="true">
@@ -20,8 +20,8 @@
             <corners
                 android:topLeftRadius="0dp"
                 android:bottomLeftRadius="0dp"
-                android:topRightRadius="32dp"
-                android:bottomRightRadius="32dp" />
+                android:topRightRadius="@dimen/grtubeyou_control_radius_secondary"
+                android:bottomRightRadius="@dimen/grtubeyou_control_radius_secondary" />
         </shape>
     </item>
     <item>
@@ -30,8 +30,8 @@
             <corners
                 android:topLeftRadius="0dp"
                 android:bottomLeftRadius="0dp"
-                android:topRightRadius="32dp"
-                android:bottomRightRadius="32dp" />
+                android:topRightRadius="@dimen/grtubeyou_control_radius_secondary"
+                android:bottomRightRadius="@dimen/grtubeyou_control_radius_secondary" />
         </shape>
     </item>
 </selector>

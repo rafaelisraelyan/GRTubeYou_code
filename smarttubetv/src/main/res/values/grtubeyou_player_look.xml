@@ -38,6 +38,27 @@
     <dimen name="lb_playback_transport_progressbar_active_radius">5dp</dimen>
 
     <!--
+        The rounded shapes behind the control buttons, and the radius behind both halves.
+
+        ONE radius per button size, used by the backing AND by the ripple mask, because those
+        two are the fill and the outline of the same shape and they were being written out
+        separately. That is exactly how they came to disagree: the backing was an oval and the
+        mask was something else, so the focus highlight did not sit on the backing.
+
+        Half the button height, not half the width. The primary button is 90x64dp - NOT square -
+        so an oval in it is an ellipse and an oval sized 90x90 is clipped top and bottom by the
+        view, which is what produced flat edges where a curve should be. A rectangle with
+        32dp corners is 32dp at the sides too, which is the point: a 64dp-tall rounded rectangle
+        with a 32dp radius IS a stadium, and it stays correct whatever the width.
+
+        The drawables deliberately carry no <size> element. A shape with <size> is drawn at that
+        intrinsic size and CLIPPED to the view, which is how a 90dp circle ends up living inside a
+        64dp-tall view. Without <size> the shape is measured to the bounds and cannot be clipped.
+    -->
+    <dimen name="grtubeyou_control_radius_primary">32dp</dimen>
+    <dimen name="grtubeyou_control_radius_secondary">24dp</dimen>
+
+    <!--
         The channel avatar in the bottom row, and the space around it.
 
         176dp for the avatar is a third of a 540dp-tall panel, and it is the single biggest

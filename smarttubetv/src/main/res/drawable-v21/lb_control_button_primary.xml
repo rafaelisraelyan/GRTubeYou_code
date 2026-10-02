@@ -1,41 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    GRTubeYou: v21 twin of drawable/lb_control_button_primary.xml - same permanent
-    dark oval, same focus colour, as a ripple. The ripple is bounded by the focus
-    mask, so an unfocused press shows the dark circle only, exactly like the
-    non-v21 version. (minSdk is 21, so this file is the one that actually runs.)
+    GRTubeYou: the v21 backing for a primary control button (previous / play / next).
 
-    There is deliberately NO unqualified twin of this file: a drawable/
-    variant with the same name was added and the merger silently dropped it
-    (verified 02.10.2026 via the merge blame log - the v21 file merges from here,
-    the unqualified one merges from nowhere). minSdk 21 means the v21 variant is
-    selected on every supported device, so the twin would be dead weight that
-    only suggests a fallback that does not exist. Do not re-add it.
+    THE FILL AND THE MASK ARE THE SAME SHAPE, DELIBERATELY.
+
+    The mask is what bounds the ripple, so it is the outline of this button - the thing that
+    lights up when the control takes focus. When the mask is one figure and the fill is
+    another, the highlight stops sitting on the backing, and that reads as "the outline is the
+    wrong shape" even though neither shape is individually wrong. Both below therefore come from
+    the same radius dimension: grtubeyou_control_radius_primary.
+
+    NO <size> ELEMENT, ON PURPOSE.
+
+    The button view is 90x64dp - it is not square - and the shape used to be an oval carrying a
+    90x90 <size>. An ImageView with scaleType="center" draws a shape at its intrinsic size and
+    clips whatever hangs over the view bounds, so a 90dp circle was cut 26dp off at the top and
+    the same at the bottom. What survived had straight edges where the curve should be, which is
+    what showed up as a blocky square behind every button.
+
+    Without <size> the shape is measured to the view instead, and a rectangle with a 32dp radius
+    in a 64dp-tall box is a stadium: rounded at the left and right ends, flat along the top and
+    bottom, which is the shape a 90x64 button should have. It also stays correct if the button
+    size ever changes, which the previous version would not have.
+
+    minSdk is 21, so this variant is the one that runs on every supported device. There is
+    deliberately no unqualified twin: an unqualified drawable with the same name was added once
+    and the resource merger silently dropped it - verified 02.10.2026 in the merge blame log,
+    where the v21 file merges from here and the unqualified one merges from nowhere. Do not
+    re-add it.
 -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="@color/lb_control_button_color">
 
+    <!-- The permanent backing. -->
     <item>
-        <shape android:shape="oval">
+        <shape android:shape="rectangle">
             <solid android:color="#80000000" />
-            <size
-                android:height="@dimen/lb_control_button_diameter"
-                android:width="@dimen/lb_control_button_diameter" />
+            <corners android:radius="@dimen/grtubeyou_control_radius_primary" />
         </shape>
     </item>
 
+    <!-- The outline. Same figure, same radius, so focus sits exactly on the backing. -->
     <item android:id="@android:id/mask">
-        <selector android:constantSize="true">
-            <item android:state_focused="true">
-                <shape android:shape="oval">
-                    <!-- Color not used since this is a ripple mask -->
-                    <solid android:color="#000000" />
-                    <size
-                        android:height="@dimen/lb_control_button_diameter"
-                        android:width="@dimen/lb_control_button_diameter" />
-                </shape>
-            </item>
-        </selector>
+        <shape android:shape="rectangle">
+            <!-- Colour unused: this is a ripple mask. -->
+            <solid android:color="#000000" />
+            <corners android:radius="@dimen/grtubeyou_control_radius_primary" />
+        </shape>
     </item>
-
 </ripple>

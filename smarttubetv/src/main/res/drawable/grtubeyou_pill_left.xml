@@ -14,8 +14,8 @@
         <shape android:shape="rectangle">
             <solid android:color="@color/lb_control_button_color" />
             <corners
-                android:topLeftRadius="32dp"
-                android:bottomLeftRadius="32dp"
+                android:topLeftRadius="@dimen/grtubeyou_control_radius_secondary"
+                android:bottomLeftRadius="@dimen/grtubeyou_control_radius_secondary"
                 android:topRightRadius="0dp"
                 android:bottomRightRadius="0dp" />
         </shape>
@@ -24,8 +24,8 @@
         <shape android:shape="rectangle">
             <solid android:color="@color/lb_control_button_color" />
             <corners
-                android:topLeftRadius="32dp"
-                android:bottomLeftRadius="32dp"
+                android:topLeftRadius="@dimen/grtubeyou_control_radius_secondary"
+                android:bottomLeftRadius="@dimen/grtubeyou_control_radius_secondary"
                 android:topRightRadius="0dp"
                 android:bottomRightRadius="0dp" />
         </shape>
@@ -34,8 +34,8 @@
         <shape android:shape="rectangle">
             <solid android:color="#80000000" />
             <corners
-                android:topLeftRadius="32dp"
-                android:bottomLeftRadius="32dp"
+                android:topLeftRadius="@dimen/grtubeyou_control_radius_secondary"
+                android:bottomLeftRadius="@dimen/grtubeyou_control_radius_secondary"
                 android:topRightRadius="0dp"
                 android:bottomRightRadius="0dp" />
         </shape>

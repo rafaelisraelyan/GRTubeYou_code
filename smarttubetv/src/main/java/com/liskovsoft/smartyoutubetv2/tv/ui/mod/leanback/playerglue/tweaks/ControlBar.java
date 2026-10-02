@@ -137,7 +137,25 @@ class ControlBar extends LinearLayout {
             View first = getChildAt(i);
             View second = getChildAt(i+1);
             int measuredWidth = first.getMeasuredWidth() + second.getMeasuredWidth();
-            int marginStart = mChildMarginFromCenter - measuredWidth / 2;
+
+            // Clamped at zero.
+            //
+            // The margin is derived from a single spacing value that works only while every
+            // child is the same width: margin = value - (w1 + w2) / 2 keeps adjacent CENTRES a
+            // constant distance apart. Two children of equal width therefore always get a
+            // positive gap, and for every ordinary button in the row this clamp changes nothing.
+            //
+            // The like and dislike buttons break the assumption. Each is as wide as its icon
+            // plus its number, so (w1 + w2) / 2 grows past the spacing value and the formula
+            // returns a NEGATIVE margin - the two halves are drawn on top of each other. The
+            // earlier design leaned into that and used the overlap to hide the seam between the
+            // halves; it also meant one pill's fill sat under the other's text.
+            //
+            // Zero is the right clamp rather than any real gap: the halves are drawn rounded
+            // left and square right, and square left and rounded right, so at zero they meet in a
+            // clean seam and still read as one segmented pill.
+            int marginStart = Math.max(0, mChildMarginFromCenter - measuredWidth / 2);
+
             LayoutParams lp = (LayoutParams) second.getLayoutParams();
             int extraMargin = marginStart - lp.getMarginStart();
             lp.setMarginStart(marginStart);

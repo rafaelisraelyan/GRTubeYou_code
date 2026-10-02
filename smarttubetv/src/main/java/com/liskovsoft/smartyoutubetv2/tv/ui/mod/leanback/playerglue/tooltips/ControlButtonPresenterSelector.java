@@ -95,11 +95,31 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
         int mDefaultButtonGravity;
         int mDefaultButtonMarginStart;
 
+        /**
+         * GRTubeYou: the backing this button was inflated with, so it can be put back.
+         *
+         * One holder class serves both presenters - the primary buttons inflate
+         * lb_control_button_primary and the secondary ones inflate lb_control_button_secondary -
+         * and the two have different backings. restoreButton used to name the primary one
+         * outright, which meant a recycled secondary button got a 90x64 primary backing clipped
+         * into its own 48x48 bounds.
+         *
+         * That was invisible while the primary drawable drew nothing when unfocused, which is
+         * what leanback's does. Adding a permanent fill to it turned the mistake into a blocky
+         * square behind every button in the bottom row. Remembering the drawable is the fix that
+         * survives the next change of either file.
+         */
+        android.graphics.drawable.Drawable mDefaultButtonDrawable;
+
         public ActionViewHolder(View view) {
             super(view);
             mIcon = (ImageView) view.findViewById(R.id.icon);
             mLabel = (TextView) view.findViewById(R.id.label);
             mFocusableView = view.findViewById(R.id.button);
+
+            if (mFocusableView instanceof ImageView) {
+                mDefaultButtonDrawable = ((ImageView) mFocusableView).getDrawable();
+            }
 
             ViewGroup.LayoutParams lp = mIcon.getLayoutParams();
             mDefaultIconWidth = lp.width;
@@ -334,7 +354,12 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
          */
         private void restoreButton(ActionViewHolder vh) {
             vh.mFocusableView.setBackground(null);
-            ((ImageView) vh.mFocusableView).setImageResource(R.drawable.lb_control_button_primary);
+            // The drawable this holder was inflated with, NOT the primary one: the two presenters
+            // share this holder class and only one of them is primary. Naming the primary here
+            // put a 90x64 backing on every 48x48 button in the bottom row.
+            if (vh.mFocusableView instanceof ImageView) {
+                ((ImageView) vh.mFocusableView).setImageDrawable(vh.mDefaultButtonDrawable);
+            }
 
             ViewGroup.LayoutParams lp = vh.mFocusableView.getLayoutParams();
             if (lp instanceof FrameLayout.LayoutParams) {

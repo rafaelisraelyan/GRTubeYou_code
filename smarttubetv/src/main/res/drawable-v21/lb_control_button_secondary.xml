@@ -1,41 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-     Copyright (C) 2014 The Android Open Source Project
+    GRTubeYou: the v21 backing for a secondary control button - like, dislike, quality, gear.
 
-     Licensed under the Apache License, Version 2.0 (the "License");
-     you may not use this file except in compliance with the License.
-     You may obtain a copy of the License at
+    Same two-part shape as the primary one and for the same reasons: a fill and a mask that are
+    one figure, so the focus highlight lands on the backing instead of beside it, and no <size>
+    so the shape is measured to the view and cannot be clipped.
 
-          http://www.apache.org/licenses/LICENSE-2.0
+    THE FILL IS NEW HERE AND WAS MISSING BEFORE.
 
-     Unless required by applicable law or agreed to in writing, software
-     distributed under the License is distributed on an "AS IS" BASIS,
-     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-     See the License for the specific language governing permissions and
-     limitations under the License.
+    The original drawable was a selector with a single state_focused item, so an unfocused
+    secondary button drew nothing at all - correct for leanback's look, where the circle is
+    meant to appear only under focus. This row wants the button to read as a button whether or
+    not the focus is on it, which is also what the reference does.
+
+    That change is what exposed the bug in ControlButtonPresenterSelector.restoreButton(), which
+    put the PRIMARY drawable on every secondary button when a holder was recycled. With the
+    primary drawable empty when unfocused, that mistake was invisible. With a permanent fill in
+    it, every button in this row started showing a 90x64 backing clipped into its own 48x48
+    bounds - the blocky squares. The drawable being fixed here is necessary; the holder is fixed
+    there. Both, because either alone only hides it.
+
+    The secondary button IS square (48x48), so 24dp is both half the height and half the width,
+    and this one really is a circle.
+
+    There is deliberately no unqualified twin of this file; see the note in the primary one.
 -->
-
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="@color/lb_control_button_color" >
+    android:color="@color/lb_control_button_color">
 
-    <item android:id="@android:id/mask">
-        <selector android:constantSize="true" >
-            <item android:state_focused="true">
-                <shape android:shape="oval" >
-
-                    <!-- Color not used since this is a ripple mask -->
-                    <solid android:color="#000000" />
-
-                    <size
-                        android:height="@dimen/lb_control_button_secondary_diameter"
-                        android:width="@dimen/lb_control_button_secondary_diameter" />
-                    <!-- MOD: fix clipped sides of the circle by adding transparent outline -->
-                    <stroke
-                        android:width="1dp"
-                        android:color="#00FFFFFF"/>
-                </shape>
-            </item>
-        </selector>
+    <!-- The permanent backing. -->
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#80000000" />
+            <corners android:radius="@dimen/grtubeyou_control_radius_secondary" />
+        </shape>
     </item>
 
+    <!-- The outline. Same figure, same radius, so focus sits exactly on the backing. -->
+    <item android:id="@android:id/mask">
+        <shape android:shape="rectangle">
+            <!-- Colour unused: this is a ripple mask. -->
+            <solid android:color="#000000" />
+            <corners android:radius="@dimen/grtubeyou_control_radius_secondary" />
+        </shape>
+    </item>
 </ripple>

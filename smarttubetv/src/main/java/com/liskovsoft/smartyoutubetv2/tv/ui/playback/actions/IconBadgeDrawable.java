@@ -93,11 +93,21 @@ public class IconBadgeDrawable extends Drawable {
             return mIconPadding.left + mIcon.getIntrinsicWidth() + mIconPadding.right;
         }
 
+        // The trailing inset is there for symmetry, and it is not cosmetic.
+        //
+        // This width is what the like/dislike pill is laid out to: the pill spans the composite
+        // exactly, so the composite decides where the pill's edges fall. There was an inset in
+        // front of the icon and none behind the number, which is why the number sat flush
+        // against the right-hand edge while the icon floated - the pill looked lopsided rather
+        // than padded. With the same inset on both sides the icon and the number are equidistant
+        // from the two ends, and because the inset is added to BOTH sides the pill grows
+        // symmetrically around the original centre: the thumb stays exactly where it was.
         return mLeftInset
                 + mIconPadding.left
                 + mIcon.getIntrinsicWidth()
                 + mGap
-                + Math.round(mTextPaint.measureText(mText));
+                + Math.round(mTextPaint.measureText(mText))
+                + mLeftInset;
     }
 
     @Override
