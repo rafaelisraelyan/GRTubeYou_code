@@ -25,14 +25,19 @@
         knob draws at the same radius, a touch smaller than the focused bar is
         tall, so it reads as a dot on the line rather than a second object.
 
-        The row stays 24dp: it IS the grab target for OK and the D-pad, and every
-        dp removed there is a dp less of landing area. The padding around the
-        line is what keeps a 4dp bar usable.
+        The row was 24dp and is now 30dp. It never went DOWN: it IS the grab target for OK and
+        the D-pad, and every dp removed there is a dp less of landing area. Growing it is the
+        one way to make the outline bigger than the bar without touching the bar, because the
+        bar height comes from the two dimens below and the row only decides the room left
+        over around them. At 24dp the focused knob - 10dp, twice the focused bar - sat 7dp
+        from the edge of the outline on each side, close enough that the outline read as a
+        border on the panel instead of a container around it. 30dp gives 10dp above and below,
+        which is the point of having an outline at all.
 
         Chapter segments and their black ticks are NOT affected by any of this: they are drawn
         along the same rect and only shrink with it.
     -->
-    <dimen name="lb_playback_transport_progressbar_height">24dp</dimen>
+    <dimen name="lb_playback_transport_progressbar_height">30dp</dimen>
     <dimen name="lb_playback_transport_progressbar_bar_height">4dp</dimen>
     <dimen name="lb_playback_transport_progressbar_active_bar_height">6dp</dimen>
     <dimen name="lb_playback_transport_progressbar_active_radius">5dp</dimen>
@@ -59,12 +64,26 @@
     <dimen name="grtubeyou_control_radius_secondary">24dp</dimen>
 
     <!--
-        The focus outline around the timeline, half of the 24dp row so the outline closes on
-        itself at both ends. Without an explicit background the SeekBar inherits the theme's,
-        which is a plain rectangle spanning the full width of the screen - a hard-edged box
-        around something that is otherwise entirely round.
+        The focus outline around the timeline: half of lb_playback_transport_progressbar_height,
+        so the outline closes on itself at both ends. Without an explicit background the
+        SeekBar inherits the theme's, which is a plain rectangle spanning the full width of the
+        screen - a hard-edged box around something that is otherwise entirely round.
+
+        HALF THE ROW, AND THAT IS THE WHOLE TRICK. The row is a fixed height and the SeekBar
+        draws its bar centred in it at whatever height the bar wants: 4dp idle, 6dp focused,
+        with the knob at twice that - 10dp when focused. So the margin between the bar and the
+        edge of the outline is (row - barHeight) / 2, and at 24dp with the knob at 10dp the knob
+        was 7dp from the edge on each side: the outline stopped reading as a container and
+        started reading as a border drawn around the thing it contains, which is what "make the
+        outline a bit bigger than the panel" was complaining about.
+
+        Growing the row does NOT thicken the panel. The bar height comes from its own dimens,
+        the row only decides how much room is left over, so raising 24 -> 30 adds 3dp of
+        breathing room above and below and leaves the bar and the knob exactly as they were.
+        Keeping the radius at half the row is what keeps the two ends round rather than
+        stadium-with-a-visible-flat-spot.
     -->
-    <dimen name="grtubeyou_control_radius_timeline">12dp</dimen>
+    <dimen name="grtubeyou_control_radius_timeline">15dp</dimen>
 
     <!--
         The channel avatar in the bottom row, and the space around it.
