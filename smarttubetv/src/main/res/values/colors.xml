@@ -15,6 +15,49 @@
     -->
     <color name="lb_control_button_color">#66EEEEEE</color>
 
+    <!--
+        GRTubeYou: the player's progress and control colours. White and grey, nothing else.
+
+        THE RED WAS NOT A LOGIC ANYWHERE. On API 21 and up leanback resolves
+        playbackProgressPrimaryColor to ?android:attr/colorAccent, so the played part of the
+        timeline was painted in whatever the active colour scheme's accent happened to be -
+        #E52D27 in the Red and Dark Grey schemes. Every scheme therefore drew a different
+        coloured line for the same state, and the Dark Grey OLED scheme set the same attribute
+        to @color/grey, which is #282828 - a shelf colour, very close to invisible against the
+        dark overlay.
+
+        THESE MUST BE NAMED COLORS, NOT LITERAL VALUES IN THE THEME.
+
+        This is not a style preference, it is a crash. Both of these attributes are read like
+        this, in five places:
+
+            TypedValue v = new TypedValue();
+            theme.resolveAttribute(R.attr.playbackProgressPrimaryColor, v, true);
+            resources.getColor(v.resourceId);
+
+        getColor takes a resource ID. When the theme item is a reference - "@color/whatever" -
+        the TypedValue carries that ID. When it is a literal, aapt has already folded it into an
+        int and resourceId is 0, so getColor(0) throws
+        Resources$NotFoundException: Resource ID #0x0.
+
+        That is exactly what happened. The theme items were written as #E6FFFFFF and
+        #59FFFFFF, the build succeeded, aapt2 even printed the correct colours, and every
+        viewer crashed the moment they pressed a video: getDefaultProgressColor threw from
+        initRow, which runs while the transport row is being created. So the app could not open
+        a video at all.
+
+        playbackControlsIconHighlightColor is declared here as a named color too, and does not
+        have to be: it is read through outValue.data, which holds the resolved colour int for
+        both forms. It is here anyway so that all three follow one rule and one test can check
+        all three.
+
+        See ProgressColorIsAReferenceTest, which exists because aapt2 printing the right colour
+        is not evidence that the theme item is the right KIND of value.
+    -->
+    <color name="grtubeyou_player_progress_primary">#E6FFFFFF</color>
+    <color name="grtubeyou_player_progress_secondary">#59FFFFFF</color>
+    <color name="grtubeyou_player_icon_highlight">#B3FFFFFF</color>
+
     <!-- Common colors -->
     <color name="default_background_gradient_start">#000000</color>
     <color name="default_background_gradient_end">#DDDDDD</color>

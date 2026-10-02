@@ -89,10 +89,16 @@
             scheme inherits these. android:colorAccent is deliberately left alone in those
             themes - it is still the app's accent everywhere else, and it no longer reaches the
             timeline because this line takes precedence over it.
+
+            THE VALUES ARE @color REFERENCES AND MUST STAY THAT WAY. Written as literals
+            ("#E6FFFFFF") they compile, aapt2 even prints the right colour, and the app crashes
+            the instant anyone presses a video - because two of these attributes are read with
+            getColor(outValue.resourceId), and a literal leaves resourceId at 0. That is not
+            hypothetical, it is what beta5 shipped. See colors.xml for the full account.
         -->
-        <item name="playbackProgressPrimaryColor">#E6FFFFFF</item>
-        <item name="playbackProgressSecondaryColor">#59FFFFFF</item>
-        <item name="playbackControlsIconHighlightColor">#B3FFFFFF</item>
+        <item name="playbackProgressPrimaryColor">@color/grtubeyou_player_progress_primary</item>
+        <item name="playbackProgressSecondaryColor">@color/grtubeyou_player_progress_secondary</item>
+        <item name="playbackControlsIconHighlightColor">@color/grtubeyou_player_icon_highlight</item>
     </style>
     <style name="App.Theme.Leanback.Browse" parent="Theme.Leanback.Browse">
         <item name="android:windowBackground">@color/shelf_background_dark</item>
