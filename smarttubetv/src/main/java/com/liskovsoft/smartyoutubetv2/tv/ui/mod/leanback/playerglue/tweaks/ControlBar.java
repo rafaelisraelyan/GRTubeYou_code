@@ -22,7 +22,10 @@ import android.widget.LinearLayout;
 
 import java.util.ArrayList;
 
-class ControlBar extends LinearLayout {
+// GRTubeYou: made public. It was package-private, which left the presenter - a different
+// package - unable to name it. Only the TAG_PILL_HALF constant and the isPillHalf helper are
+// used from outside, and both exist for the pill join in onMeasure.
+public class ControlBar extends LinearLayout {
 
     public interface OnChildFocusedListener {
 
@@ -114,6 +117,21 @@ class ControlBar extends LinearLayout {
         mChildMarginFromCenter = marginFromCenter;
     }
 
+    /**
+     * GRTubeYou: marks a button as one half of the vote pill, so {@link #onMeasure} can join
+     * the two halves to each other without disturbing the spacing of everything else.
+     *
+     * <p>A tag rather than a type check or a width comparison: the halves look like ordinary
+     * views once laid out, and their widths change with the number beside them, so neither of
+     * those identifies them. The presenter sets and clears it on every bind, which is what stops
+     * it surviving on a recycled holder.
+     */
+    public static final String TAG_PILL_HALF = "grtubeyou_pill_half";
+
+    static boolean isPillHalf(View v) {
+        return TAG_PILL_HALF.equals(v.getTag());
+    }
+
     @Override
     public void requestChildFocus(View child, View focused) {
         super.requestChildFocus(child, focused);
@@ -155,6 +173,22 @@ class ControlBar extends LinearLayout {
             // left and square right, and square left and rounded right, so at zero they meet in a
             // clean seam and still read as one segmented pill.
             int marginStart = Math.max(0, mChildMarginFromCenter - measuredWidth / 2);
+
+            // GRTubeYou: the two halves of the vote pill are butted together exactly.
+            //
+            // Clamping at zero is not enough, because whether it bites depends on the width:
+            // the formula is value - (w1 + w2) / 2, and a pill is only ~55-60dp wide, so
+            // instead of going negative the margin lands on a small POSITIVE value and the two
+            // halves are drawn a visible gap apart. On screen that reads as two rounded
+            // rectangles rather than one segmented pill, which is the thing that was wrong.
+            //
+            // So the two halves are told apart from every other button and joined directly,
+            // rather than by a formula that happens to produce the right number for circles.
+            // Everything else keeps the formula, so the spacing between the ordinary buttons is
+            // untouched and stays even - which was the other half of the request.
+            if (isPillHalf(first) && isPillHalf(second)) {
+                marginStart = 0;
+            }
 
             LayoutParams lp = (LayoutParams) second.getLayoutParams();
             int extraMargin = marginStart - lp.getMarginStart();

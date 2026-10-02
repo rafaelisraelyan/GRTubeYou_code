@@ -35,13 +35,21 @@ import com.liskovsoft.smartyoutubetv2.tv.R;
  *
  *   <li><b>Where it sits.</b> Not here - in {@code VideoPlayerGlue}, which owns the order of
  *       the row. It is registered from the constructor and placed there.
+ *
+ *   <li><b>The icon, redrawn a second time.</b> The glyph was a rectangle with bars in it,
+ *       which reads as a chart rather than as anything to do with resolution.
+ *       grtubeyou_player_quality_hd is an HD screen with a gear over it: the HD says
+ *       resolution on its own, the gear says "settings for it", which is what the button
+ *       does. A vector, because these strokes are horizontal, vertical and circular teeth
+ *       meeting each other - the shapes that alias worst from a raster at control-row
+ *       sizes, and a raster cannot be corrected afterwards.
  * </ul>
  */
 public class HighQualityAction extends Action {
     public HighQualityAction(Context context) {
         super(R.id.action_video_quality);
 
-        Drawable icon = ContextCompat.getDrawable(context, R.drawable.player_quality);
+        Drawable icon = ContextCompat.getDrawable(context, R.drawable.grtubeyou_player_quality_hd);
 
         setIcon(icon);
         setLabel1(context.getString(R.string.action_high_quality));

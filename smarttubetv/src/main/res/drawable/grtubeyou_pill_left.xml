@@ -4,10 +4,14 @@
     circles (dark idle, focus colour on focus), so the pair reads as one segmented
     control with the circles elsewhere in the row.
 
-    The radius (32dp) is half of lb_control_button_height (64dp): the outer edge is
-    fully round, the inner edge is square so it joints with grtubeyou_pill_right.
-    The two buttons overlap in the row (ControlBar centres are closer than the view
-    widths), so the same colour on both halves makes the joint seamless.
+    The radius is grtubeyou_control_radius_secondary, half the 48dp pill height: the outer
+    edge is fully round, the inner edge is square so it joints with grtubeyou_pill_right.
+
+    The two halves do NOT overlap. ControlBar joins them at zero margin instead, because the
+    spacing formula works in centre distances and a wide pill made it land on a small positive
+    gap - two rounded rectangles rather than one segmented control. Square inner edges plus
+    zero margin is what makes the joint invisible when both halves are idle, and a straight
+    colour change when one of them is focused.
 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android" android:constantSize="true">
     <item android:state_focused="true">

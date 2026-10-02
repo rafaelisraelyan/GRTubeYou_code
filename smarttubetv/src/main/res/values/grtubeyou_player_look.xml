@@ -59,6 +59,14 @@
     <dimen name="grtubeyou_control_radius_secondary">24dp</dimen>
 
     <!--
+        The focus outline around the timeline, half of the 24dp row so the outline closes on
+        itself at both ends. Without an explicit background the SeekBar inherits the theme's,
+        which is a plain rectangle spanning the full width of the screen - a hard-edged box
+        around something that is otherwise entirely round.
+    -->
+    <dimen name="grtubeyou_control_radius_timeline">12dp</dimen>
+
+    <!--
         The channel avatar in the bottom row, and the space around it.
 
         176dp for the avatar is a third of a 540dp-tall panel, and it is the single biggest

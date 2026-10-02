@@ -143,10 +143,14 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
         private boolean tooltipsEnabled;
 
         /**
-         * GRTubeYou: how much bigger the play/pause button draws than its neighbours,
-         * like the reference's larger middle circle.
+         * GRTubeYou: how much bigger the play/pause button draws than its neighbours.
+         *
+         * <p>Was 1.25f. Now 1: play is the same size as prev and next, so the row has one
+         * baseline and the outline on all three keeps the relation to the backing that the
+         * rounded shapes need. It stays a constant rather than a literal 1f because the branch
+         * applying it runs on every bind and is what resets the scale on a recycled holder.
          */
-        private static final float PLAY_BUTTON_SCALE = 1.25f;
+        private static final float PLAY_BUTTON_SCALE = 1f;
 
         ControlButtonPresenter(int layoutResourceId) {
             mLayoutResourceId = layoutResourceId;
@@ -227,13 +231,23 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
                 restoreButton(vh);
             }
 
-            if (action instanceof PlaybackControlsRow.PlayPauseAction) {
-                vh.view.setScaleX(PLAY_BUTTON_SCALE);
-                vh.view.setScaleY(PLAY_BUTTON_SCALE);
-            } else {
-                vh.view.setScaleX(1f);
-                vh.view.setScaleY(1f);
-            }
+            // GRTubeYou: the play button is deliberately NOT scaled up.
+            //
+            // It used to be, at PLAY_BUTTON_SCALE = 1.25, on the argument that the reference
+            // overlay has a larger middle circle. On a television it reads as a defect rather
+            // than as emphasis: setScaleX/Y scales the whole view INCLUDING its backing, so the
+            // play button drew a 1.25x circle while prev and next drew their own - the row no
+            // longer had one baseline, and the odd one out was the middle. The scale also
+            // breaks the two things this file just fixed: the outline stops matching the
+            // backing's radius relation, and the spacing formula in ControlBar measures the
+            // UNSCALLED width, so the gap around play is no longer the gap around its
+            // neighbours.
+            //
+            // The scale is kept as a named constant set to 1 rather than deleted, because the
+            // branch that resets it on every other action is what stops the value leaking into
+            // a recycled holder, and that branch has to keep working either way.
+            vh.view.setScaleX(PLAY_BUTTON_SCALE);
+            vh.view.setScaleY(PLAY_BUTTON_SCALE);
 
             if (action instanceof PaddingAction) {
                 int padding = ((PaddingAction) action).getPadding();
@@ -335,6 +349,10 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
 
             ((ImageView) vh.mFocusableView).setImageDrawable(null);
             vh.mFocusableView.setBackgroundResource(pillDrawable);
+            // GRTubeYou: so ControlBar can joint this half to the other one exactly. Set here and
+            // cleared in restoreButton, on every bind, because holders are recycled.
+            vh.mFocusableView.setTag(
+                    com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.playerglue.tweaks.ControlBar.TAG_PILL_HALF);
 
             ViewGroup.LayoutParams lp = vh.mFocusableView.getLayoutParams();
             if (lp instanceof FrameLayout.LayoutParams) {
@@ -354,6 +372,9 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
          */
         private void restoreButton(ActionViewHolder vh) {
             vh.mFocusableView.setBackground(null);
+            // Cleared with the rest of the pill state: a holder that was a pill half and is now
+            // an ordinary button must not go on being treated as half of the segmented pill.
+            vh.mFocusableView.setTag(null);
             // The drawable this holder was inflated with, NOT the primary one: the two presenters
             // share this holder class and only one of them is primary. Naming the primary here
             // put a 90x64 backing on every 48x48 button in the bottom row.

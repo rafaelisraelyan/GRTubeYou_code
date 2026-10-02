@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    GRTubeYou: the video quality button's icon - an HD screen with a gear.
+
+    REDRAWN, because the previous glyph was a rectangle with bars in it and read as "chart" or
+    "analytics" rather than as anything to do with resolution. "HD" inside a screen outline says
+    resolution on its own, and the gear says "settings for it", which is exactly what the button
+    does: it opens the format list.
+
+    WHY A VECTOR AND NOT ANOTHER PNG.
+
+    Its neighbours on the row are line-drawn glyphs and the row is rescaled by density. A 192x192
+    raster is fine for the gear that came with the project, but this one has crisp horizontal and
+    vertical strokes meeting a circle of teeth, and at the sizes a control row is drawn those
+    strokes alias badly from a raster and cannot be corrected afterwards. A vector stays sharp at
+    every density and can be recoloured.
+
+    The canvas is the same 96x96 viewport the other control icons are drawn on, and the body
+    occupies the same share of it as the gear's does, so the two read as a pair rather than one
+    of them looking heavier. minSdk is 21, so VectorDrawable is available everywhere.
+
+    The gear is the teeth plus an open centre, drawn as one path with the counter left as a
+    subpath rather than as a filled ring - a ring and a separate hole would need even-odd
+    handling and are easy to get wrong at small sizes.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+
+    <!-- The screen: a rounded rectangle, open at the bottom-right where the gear sits. -->
+    <path
+        android:pathData="M12,10 h44 a10,10 0 0 1 10,10 v14 h-10 v-14 a2,2 0 0 0 -2,-2 h-42 a2,2 0 0 0 -2,2 v40 a2,2 0 0 0 2,2 h34 v10 h-34 a10,10 0 0 1 -10,-10 z"
+        android:fillColor="#FFFFFFFF" />
+
+    <!-- "H" -->
+    <path
+        android:pathData="M22,30 h8 v10 h10 v-10 h8 v26 h-8 v-11 h-10 v11 h-8 z"
+        android:fillColor="#FFFFFFFF" />
+
+    <!-- "D" -->
+    <path
+        android:pathData="M50,30 h9 a10,10 0 0 1 0,26 h-9 z m8,5 v16 h-1 a5,5 0 0 0 0,-16 z"
+        android:fillColor="#FFFFFFFF" />
+
+    <!-- The gear: body, teeth and the open centre in one path. -->
+    <path
+        android:pathData="M73.5,52.5 l4.6,-4.6 l3.4,0.9 l0.9,3.4 l4.6,0 l1.9,-2.9 l3.1,1.9 l-0.8,3.3 l3.0,2.3 l0,3.5 l-3.3,1.8 l-0.3,3.4 l2.4,2.4 l-2.4,2.9 l-3.3,-0.7 l-2.2,2.4 l-3.5,0 l-1.7,-3.3 l-3.4,0 l-2.3,3.0 l-2.9,-1.9 l0.7,-3.3 z m6.5,9.5 a5,5 0 1 0 0.1,0 z"
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd" />
+</vector>

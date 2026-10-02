@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    GRTubeYou: the rounded outline around the seek bar.
+
+    WHY THIS EXISTS. The timeline itself was always drawn with drawRoundRect, so the BAR was
+    round and nothing about it looked wrong. What was square is everything around it: the
+    SeekBar declared no background, so it inherited the theme's, which is a plain rectangle
+    spanning the full width of the screen. Focused, that rectangle is the outline - a hard-edged
+    box wrapped around a line whose own ends are round, which is what "округлить обводку в
+    плеере" is asking about.
+
+    FILL AND MASK ARE ONE SHAPE, for the same reason as on the control buttons and not by
+    habit: the mask is what bounds the ripple, so if it is a different figure from the fill the
+    focus highlight does not sit on the backing. One radius dimension feeds both here too.
+
+    The fill is barely there - it only has to be visible enough to say "this strip is the
+    seek bar" against a dark frame. The ripple carries the focus indication, exactly as it does
+    on the buttons, and it is bounded by the mask, so pressing it lights a rounded strip instead
+    of the whole width of the screen.
+-->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/lb_control_button_color">
+
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#14FFFFFF" />
+            <corners android:radius="@dimen/grtubeyou_control_radius_timeline" />
+        </shape>
+    </item>
+
+    <item android:id="@android:id/mask">
+        <shape android:shape="rectangle">
+            <!-- Colour unused: this is a ripple mask. -->
+            <solid android:color="#000000" />
+            <corners android:radius="@dimen/grtubeyou_control_radius_timeline" />
+        </shape>
+    </item>
+</ripple>

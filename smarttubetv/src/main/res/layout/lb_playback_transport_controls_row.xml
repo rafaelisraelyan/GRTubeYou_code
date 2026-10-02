@@ -145,6 +145,7 @@
             android:id="@+id/playback_progress"
             android:layout_width="match_parent"
             android:layout_height="@dimen/lb_playback_transport_progressbar_height"
+            android:background="@drawable/grtubeyou_player_seekbar_background"
             android:focusable="true"
             android:focusableInTouchMode="true" />
 

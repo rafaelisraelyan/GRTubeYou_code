@@ -183,9 +183,9 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
         if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_SCREEN_DIMMING)) {
             adapter.add(mActions.get(R.id.action_screen_dimming));
         }
-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_CHAT)) {
-            adapter.add(mActions.get(R.id.action_chat));
-        }
+        // GRTubeYou: the chat/comments button used to be added here. It moved up to sit right
+        // after the vote pill; the setting that gates it did not change, so a user who had it
+        // switched off still has it switched off and only the position is different.
         if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_SEARCH)) {
             adapter.add(mActions.get(R.id.action_search));
         }
@@ -229,6 +229,18 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
         }
         if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_DISLIKE)) {
             adapter.add(mActions.get(R.id.action_thumbs_down));
+        }
+        // GRTubeYou: comments sit immediately after the vote pill, not further down the row.
+        //
+        // The action itself needed nothing new: CommentsController.onButtonClicked already
+        // handles R.id.action_chat, and already opens the comments dialog - and shows
+        // "comments are unavailable" when the video has neither comments nor a live chat. It
+        // was registered further down the row where it read as one more miscellaneous control.
+        //
+        // Here it reads as what it is: the third thing you press about a video's reception,
+        // after saying yes and saying no.
+        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_CHAT)) {
+            adapter.add(mActions.get(R.id.action_chat));
         }
         if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_SUBTITLES)) {
             adapter.add(mActions.get(R.id.lb_control_closed_captioning));
