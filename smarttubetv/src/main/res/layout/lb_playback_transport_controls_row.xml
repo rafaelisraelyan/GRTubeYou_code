@@ -173,7 +173,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_alignParentEnd="true"
-                    android:textSize="15sp"
+                    android:textSize="14sp"
                     style="?attr/playbackControlsTimeStyle" />
 
                 <RelativeLayout android:id="@+id/current_time_wrapper"
@@ -183,13 +183,18 @@
                                 android:layout_alignParentEnd="true"
                                 android:layout_below="@+id/ending_time"
                                 android:focusable="false" >
-                    <TextView
+                    <!--
+                    GRTubeYou: no textSize here on purpose. It used to carry 13sp inline, which
+                    was the same number as the style, so the size existed in two places and the
+                    one in the layout silently won over any future change to the style. It now
+                    takes App.Player.TimeAppearance like the rest of the time block.
+                -->
+                <TextView
                         android:id="@+id/current_time"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_toStartOf="@+id/separate_time"
                         android:layout_marginStart="@dimen/lb_playback_transport_time_margin"
-                        android:textSize="13sp"
                         style="?attr/playbackControlsTimeStyle" />
 
                     <TextView

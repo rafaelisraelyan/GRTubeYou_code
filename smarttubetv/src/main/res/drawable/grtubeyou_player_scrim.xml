@@ -1,0 +1,40 @@
+<!--
+    GRTubeYou: the readability overlay over the video.
+
+    ONE view at match_parent height, not two bands.
+
+    The first attempt here added a top band and a bottom band: dark at the very top fading out
+    by a fifth of the way down, then fully transparent until a bottom band faded in from three
+    quarters of the way up. It looked like it was going to work, and it was the wrong shape of
+    thing - it put a clear lighter strip across the middle of the picture between two dark ones,
+    so the overlay read as two black panels with the video showing through the gap. Three
+    separate regions of darkness with two edges between them, which is exactly the complaint
+    that the picture should not feel like it is behind several rectangles.
+
+    A single ramp cannot have that problem, because it has no edges in it. Dark at the top where
+    the title is, lightest through the middle where the picture should be left alone, dark again
+    at the bottom where the controls are. The viewer reads it as the frame getting darker at its
+    edges, which is what a video player is supposed to do, and not as a set of panels laid on
+    top of it.
+
+    The stops are not symmetric and that is deliberate. The bottom is darker than the top
+    because the bottom has to hold white text, a thin rule and a row of buttons over whatever
+    the video happens to be showing, while the top only has to hold two lines of text and has
+    the picture's own top edge behind it already.
+
+    The middle is 15% rather than zero. Fully transparent in the middle is technically the
+    gentlest choice, but it makes the ramp read as two darkening zones again - the eye finds the
+    bright band between them. A little darkness there keeps it one continuous surface.
+
+    Alpha throughout, never a solid colour: the video is never hidden, it only stops competing
+    with the text.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:startColor="#B3000000"
+        android:centerColor="#26000000"
+        android:endColor="#CC000000"
+        android:type="linear" />
+</shape>

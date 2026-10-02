@@ -2,47 +2,74 @@
     GRTubeYou: the player's look, changed through resources only.
 
     Nothing here alters behaviour. These are the same attributes leanback's overlay already
-    reads, re-declared with quieter values, so no layout and no code had to change - which is
-    what keeps this an improvement to the existing player rather than a second UI built on top
-    of it.
+    reads, re-declared with values that suit a thin overlay, so no layout and no code had to
+    change - which is what keeps this an improvement to the existing player rather than a second
+    UI built on top of it.
+
+    THE DIRECTION: a compact desktop/video overlay - thin, dark, semi-transparent - rather than
+    a television UI. Concretely that means less of everything around the controls: a thinner
+    rule instead of a bar, a smaller avatar, tighter padding.
 -->
 <resources>
 
     <!--
         The timeline.
 
-        The bar itself goes from 4dp to 3dp, and the played part from 6dp to 5dp. On a 1080p
-        frame that is the difference between a bar and a rule: the old pair was drawn thick
-        enough that the coloured chapter segments read as separate objects sitting on the line
-        rather than as parts of it.
+        2dp for the bar and 3dp for the played part, from 3dp and 5dp. On a 1080p frame the
+        earlier pair was still a bar rather than a rule, and the coloured chapter segments read
+        as separate objects sitting on a thick line rather than as parts of it.
 
         The radius shrinks in step with the played part, which is what keeps its end round
-        instead of turning into a lozenge - the same value that smoothed the line would flatten
-        the cap.
+        instead of turning it into a lozenge - the same value that smoothed the line would
+        flatten the cap.
 
-        The 28dp bar height is NOT touched. That is not decoration: it is the height the row
-        occupies and therefore how easy the bar is to grab from a sofa, and it is why the row
-        has padding around a 3dp line in the first place. Making the line thinner does not
-        change any of that.
+        The row is 24dp, down from 28dp. This one IS the grab target for OK and the D-pad, so it
+        is the value in this file with a real cost to lowering: the line is 2dp inside a 24dp
+        row, and every dp removed here is a dp less of landing area from a sofa. It went down
+        by 4 rather than more, and the row is kept padded around the line on purpose - that
+        padding is why a 2dp rule is still usable.
+
+        Chapter segments and their black ticks are NOT affected by any of this: they are drawn
+        along the same rect and only shrink with it.
     -->
-    <dimen name="lb_playback_transport_progressbar_height">28dp</dimen>
-    <dimen name="lb_playback_transport_progressbar_bar_height">3dp</dimen>
-    <dimen name="lb_playback_transport_progressbar_active_bar_height">5dp</dimen>
-    <dimen name="lb_playback_transport_progressbar_active_radius">5dp</dimen>
+    <dimen name="lb_playback_transport_progressbar_height">24dp</dimen>
+    <dimen name="lb_playback_transport_progressbar_bar_height">2dp</dimen>
+    <dimen name="lb_playback_transport_progressbar_active_bar_height">3dp</dimen>
+    <dimen name="lb_playback_transport_progressbar_active_radius">3dp</dimen>
 
     <!--
-        The height of the two readability gradients.
+        The channel avatar in the bottom row, and the space around it.
 
-        These cannot be percentages: AAPT rejects a percentage for layout_height, so the bands
-        are sized absolutely. On the usual Android TV panel - 1080p at xhdpi, which is 540dp
-        tall - 100dp is a fifth of the screen and 170dp a bit under a third, which is the
-        proportion they were chosen for. On a 720p panel they cover proportionally more, and
-        that is the safe direction to err in: both gradients end in fully transparent, so the
-        worst case is a picture that is a little more gently darkened at the edges than
-        intended, not a band with a visible line across it.
+        176dp for the avatar is a third of a 540dp-tall panel, and it is the single biggest
+        reason the bottom of the overlay read as a heavy block rather than a thin overlay: one
+        large bright disc sitting at the end of a row of small controls, with the row then
+        padded 20dp off the picture and 20dp off the controls above it.
+
+        112dp keeps it the same round shape and the same distance from the controls, at a size
+        that belongs to a row of 48dp buttons instead of dominating it. The margins around it
+        come down with it - a 24dp gap next to a 112dp avatar is a different proportion than it
+        was next to a 176dp one.
+
+        The avatar is the channel's own artwork and the button that opens the channel. Nothing
+        about it is decorative and nothing about how it opens the channel changes.
     -->
-    <dimen name="grtubeyou_player_scrim_top_height">100dp</dimen>
-    <dimen name="grtubeyou_player_scrim_bottom_height">170dp</dimen>
+    <dimen name="lb_playback_transport_image_height">112dp</dimen>
+    <dimen name="lb_playback_transport_image_margin_end">16dp</dimen>
+
+    <!-- The gap between the controls block and the bottom of the screen. -->
+    <dimen name="lb_playback_transport_control_row_padding_bottom">14dp</dimen>
+
+    <!-- The gap between the avatar/description block and the row of buttons below it. -->
+    <dimen name="lb_playback_transport_control_info_margin_bottom">14dp</dimen>
+
+    <!-- The seek preview strip that rises above the timeline. -->
+    <dimen name="lb_playback_transport_thumbs_bottom_margin">12dp</dimen>
+
+    <!--
+        The readability overlay has no dimensions here: it is one view at match_parent height
+        (see grtubeyou_player_scrim.xml). Sizing it in bands is what made it read as two dark
+        panels with a lighter gap between them, which is the opposite of a gradient overlay.
+    -->
 
     <!--
         The focus and ripple fill lives in colors.xml, not here: the app already overrides

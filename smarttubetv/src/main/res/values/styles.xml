@@ -63,6 +63,36 @@
         <item name="detailsDescriptionSubtitleStyle">@style/App.Player.MetadataStyle</item>
         <item name="detailsDescriptionBodyStyle">@style/App.Player.ChapterStyle</item>
         <item name="playbackControlsTimeStyle">@style/App.Player.TimeStyle</item>
+
+        <!--
+            GRTubeYou: the player's progress and control colours. White and grey, nothing else.
+
+            THE RED WAS NOT A LOGIC ANYWHERE. On API 21 and up leanback resolves
+            playbackProgressPrimaryColor to ?android:attr/colorAccent, so the played part of the
+            timeline was painted in whatever the active colour scheme's accent happened to be -
+            #E52D27 semi_red in the Red and Dark Grey schemes, and the scheme accent in the
+            default one. Every scheme therefore drew a different coloured line for the same
+            state, and on the red schemes it was a saturated red line running across the middle
+            of a dark overlay. playbackControlsIconHighlightColor resolved the same way.
+
+            The brief for this overlay is white and grey with a single accent for active states,
+            and a brand accent has no business being the colour of "how much has been watched".
+            The played part is now near-white, which is also the usual reading of it: how far
+            along, not which theme you picked.
+
+            playbackProgressSecondaryColor is the buffered-ahead part, kept translucent so it
+            still reads as a different thing from what has actually played.
+
+            These three are declared HERE, once, rather than in each colour scheme. They used
+            to be repeated in every scheme's Player theme, which is how they drifted into five
+            different values in the first place; the per-scheme copies are gone and every
+            scheme inherits these. android:colorAccent is deliberately left alone in those
+            themes - it is still the app's accent everywhere else, and it no longer reaches the
+            timeline because this line takes precedence over it.
+        -->
+        <item name="playbackProgressPrimaryColor">#E6FFFFFF</item>
+        <item name="playbackProgressSecondaryColor">#59FFFFFF</item>
+        <item name="playbackControlsIconHighlightColor">#B3FFFFFF</item>
     </style>
     <style name="App.Theme.Leanback.Browse" parent="Theme.Leanback.Browse">
         <item name="android:windowBackground">@color/shelf_background_dark</item>
@@ -124,9 +154,10 @@
 
     <!--  Color scheme: Dark Grey  -->
     <style name="App.Theme.DarkGrey.Player" parent="App.Theme.Leanback.Player">
-        <item name="playbackProgressPrimaryColor">@color/red</item>
-        <item name="playbackProgressSecondaryColor">@color/light_red</item>
-        <item name="playbackControlsIconHighlightColor">@color/red</item>
+        <!-- GRTubeYou: the progress and control colours used to be declared here in red and in
+             every other scheme in its own accent. They now live in App.Theme.Leanback.Player,
+             once, in white - see the comment there. android:colorAccent below is untouched: it
+             is still this scheme's accent everywhere outside the player. -->
         <item name="cardProgressStyle">@style/ProgressBarHorizontal.Dark</item>
         <item name="shelfBackground">@color/scheme_grey_shelf_background_dark</item>
         <item name="cardDefaultBackground">@color/scheme_grey_card_background_dark</item>
@@ -156,9 +187,8 @@
 
     <!--  Color scheme: Red -->
     <style name="App.Theme.Red.Player" parent="App.Theme.Leanback.Player">
-        <item name="playbackProgressPrimaryColor">@color/semi_red</item>
-        <item name="playbackProgressSecondaryColor">@color/light_red</item>
-        <item name="playbackControlsIconHighlightColor">@color/semi_red</item>
+        <!-- GRTubeYou: progress and control colours come from App.Theme.Leanback.Player now,
+             in white rather than this scheme's accent - see the comment there. -->
         <item name="cardProgressStyle">@style/ProgressBarHorizontal.Red</item>
         <item name="shelfBackground">@color/scheme_red_shelf_background_dark</item>
         <item name="cardDefaultBackground">@color/scheme_red_card_background_dark</item>
@@ -218,9 +248,12 @@
         <item name="cardProgressStyle">@style/ProgressBarHorizontal.Grey</item>
     </style>
     <style name="App.Theme.DarkGrey2.OLED.Player" parent="App.Theme.DarkGrey.OLED.Player">
-        <item name="playbackProgressPrimaryColor">@color/semi_grey</item>
-        <item name="playbackProgressSecondaryColor">@color/light_grey</item>
-        <item name="playbackControlsIconHighlightColor">@color/grey</item>
+        <!-- GRTubeYou: the three progress/control colours are gone from here too. This scheme
+             set them to @color/grey, which is #282828 - a colour from the shelf on a black
+             OLED panel, where the played part of the timeline was very close to invisible
+             against the dark overlay. It inherits the white ones from App.Theme.Leanback.Player
+             now, like every other scheme. android:colorAccent below stays: it is still this
+             scheme's accent outside the player. -->
         <item name="android:colorAccent" tools:targetApi="21">@color/grey</item>
         <item name="brandColor">@color/grey</item>
         <item name="cardDefaultBackground">@color/grey</item>

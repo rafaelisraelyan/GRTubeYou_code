@@ -114,32 +114,30 @@
         android:layout_height="match_parent"/>
 
     <!--
-        GRTubeYou: the readability gradients.
+        GRTubeYou: the readability overlay.
 
-        Placed here rather than inside playback_fragment_background, because that container
-        belongs to BackgroundManager and it swaps its own children - anything left in it can be
+        One view, full height, sitting between playback_fragment_background and
+        playback_controls_dock. Later children paint on top in a FrameLayout, so this darkens
+        the video, the subtitles and the backdrop together, and is then darkened by nothing -
+        the text and the transport row are never covered by it.
+
+        It is here rather than inside playback_fragment_background because that container
+        belongs to BackgroundManager, which swaps its own children; anything left in it can be
         replaced along with the blurred backdrop.
 
-        Order matters in a FrameLayout: later children paint on top. These sit after the video,
-        the subtitles and the background, and before playback_controls_dock, so the text and the
-        transport row are darkened along with the picture but are never darkened themselves.
-        They are plain Views with no ids, no behaviour and no listeners: they exist to be
-        pixels, and nothing in the player talks to them.
+        A single view on purpose. It was two bands, a dark strip at the top and another at the
+        bottom with the picture clear between them, and that is what made the overlay read as
+        separate black rectangles laid over the video rather than as one gradient. One ramp has
+        no edges between regions to give that away - see grtubeyou_player_scrim.xml for the
+        stops.
 
-        The top one covers a fifth of the height, the bottom a bit over a third. Neither has a
-        visible edge - both fade to fully transparent - so the picture is never boxed in.
+        No id, no behaviour, no listeners: it exists to be pixels, and nothing in the player
+        talks to it.
     -->
     <View
         android:layout_width="match_parent"
-        android:layout_height="@dimen/grtubeyou_player_scrim_top_height"
-        android:layout_gravity="top"
-        android:background="@drawable/grtubeyou_player_scrim_top" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="@dimen/grtubeyou_player_scrim_bottom_height"
-        android:layout_gravity="bottom"
-        android:background="@drawable/grtubeyou_player_scrim_bottom" />
+        android:layout_height="match_parent"
+        android:background="@drawable/grtubeyou_player_scrim" />
 
     <androidx.leanback.widget.NonOverlappingFrameLayout
             android:id="@+id/playback_controls_dock"
