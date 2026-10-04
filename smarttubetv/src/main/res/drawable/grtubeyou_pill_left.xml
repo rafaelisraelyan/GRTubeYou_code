@@ -43,37 +43,6 @@
         </shape>
     </item>
 
-    <!--
-        Voted for: the half stays lit while the focus is elsewhere, so a glance at the overlay
-        says which way the vote went without walking the focus onto the button.
-
-        state_selected rather than a second drawable per half, because that is what it is: the
-        view is selected or it is not, and the selector already exists to answer that question.
-        The presenter sets it from the action's own two-state index, which PlayerUIController
-        toggles on press and re-syncs from the video's like status, and which the two halves
-        already keep mutually exclusive.
-
-        Placed AFTER focused and pressed on purpose. The vote that was just cast is the button
-        under the D-pad, so if selected won over focused the mark would vanish at the moment it
-        was made and only reappear on the way out - the opposite of a confirmation. Focus stays
-        the strongest signal, and this reads through underneath it.
-
-        30% of the same near-white the focus uses, on a 50% black idle: clearly lighter than
-        neither-neither, clearly weaker than focus. Deliberately a different mix from the idle
-        rather than a paler black - an opaque black lightened towards grey is a muddy colour,
-        while adding white is the same move the focus state makes.
-    -->
-    <item android:state_selected="true">
-        <shape android:shape="rectangle">
-            <solid android:color="#4DEEEEEE" />
-            <corners
-                android:topLeftRadius="@dimen/grtubeyou_control_radius_secondary"
-                android:bottomLeftRadius="@dimen/grtubeyou_control_radius_secondary"
-                android:topRightRadius="0dp"
-                android:bottomRightRadius="0dp" />
-        </shape>
-    </item>
-
     <item>
         <shape android:shape="rectangle">
             <solid android:color="#80000000" />
