@@ -1,38 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    GRTubeYou: the rounded outline around the seek bar.
+    GRTubeYou: the thin backing behind the timeline track.
 
-    WHY THIS EXISTS. The timeline itself was always drawn with drawRoundRect, so the BAR was
-    round and nothing about it looked wrong. What was square is everything around it: the
-    SeekBar declared no background, so it inherited the theme's, which is a plain rectangle
-    spanning the full width of the screen. Focused, that rectangle is the outline - a hard-edged
-    box wrapped around a line whose own ends are round, which is what "округлить обводку в
-    плеере" is asking about.
+    THE ROW IS NOT THE PLATE. The SeekBar's row is 30dp because that is the grab target for OK
+    and the D-pad, and the bar inside it is drawn centred at whatever thickness it wants: 4dp
+    idle, 6dp focused. A background fills the whole row, so for as long as that background was
+    the full 30dp it was not a backing for the bar at all - it was a 30dp slab of translucent
+    grey with a 6dp line in the middle of it, 12dp of nothing above and below, and the timeline
+    read as a heavy block rather than a line.
 
-    FILL AND MASK ARE ONE SHAPE, for the same reason as on the control buttons and not by
-    habit: the mask is what bounds the ripple, so if it is a different figure from the fill the
-    focus highlight does not sit on the backing. One radius dimension feeds both here too.
+    The inset is what turns it back into a backing. 12dp off each side of the 30dp row leaves a
+    6dp plate, which is the height of the focused track and one dp more than the idle one, so
+    the plate hugs the bar at either state instead of standing away from it.
 
-    The fill is barely there - it only has to be visible enough to say "this strip is the
-    seek bar" against a dark frame. The ripple carries the focus indication, exactly as it does
-    on the buttons, and it is bounded by the mask, so pressing it lights a rounded strip instead
-    of the whole width of the screen.
+    FILL AND MASK ARE THE SAME FIGURE, for the same reason as on the control buttons: the mask
+    is what bounds the ripple, so if it were the full row the focus highlight would light the
+    whole slab again - the exact thing being removed. Both are inset by the same amount.
+
+    The fill is barely there: it has to say "this strip is the seek bar" against a dark frame
+    and nothing more. Colour unused in the mask.
 -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="@color/lb_control_button_color">
 
     <item>
-        <shape android:shape="rectangle">
-            <solid android:color="#14FFFFFF" />
-            <corners android:radius="@dimen/grtubeyou_control_radius_timeline" />
-        </shape>
+        <inset
+            android:insetTop="@dimen/grtubeyou_timeline_plate_inset_vertical"
+            android:insetBottom="@dimen/grtubeyou_timeline_plate_inset_vertical">
+            <shape android:shape="rectangle">
+                <solid android:color="#0AFFFFFF" />
+                <corners android:radius="@dimen/grtubeyou_control_radius_timeline" />
+            </shape>
+        </inset>
     </item>
 
     <item android:id="@android:id/mask">
-        <shape android:shape="rectangle">
-            <!-- Colour unused: this is a ripple mask. -->
-            <solid android:color="#000000" />
-            <corners android:radius="@dimen/grtubeyou_control_radius_timeline" />
-        </shape>
+        <inset
+            android:insetTop="@dimen/grtubeyou_timeline_plate_inset_vertical"
+            android:insetBottom="@dimen/grtubeyou_timeline_plate_inset_vertical">
+            <shape android:shape="rectangle">
+                <!-- Colour unused: this is a ripple mask. -->
+                <solid android:color="#000000" />
+                <corners android:radius="@dimen/grtubeyou_control_radius_timeline" />
+            </shape>
+        </inset>
     </item>
 </ripple>

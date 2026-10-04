@@ -1,19 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    GRTubeYou: left half of the like/dislike pill. Same two colours as the button
-    circles (dark idle, focus colour on focus), so the pair reads as one segmented
-    control with the circles elsewhere in the row.
+    GRTubeYou: left half of the like/dislike pill.
 
-    The radius is grtubeyou_control_radius_secondary, half the 48dp pill height: the outer
-    edge is fully round, the inner edge is square so it joints with grtubeyou_pill_right.
+    THE TWO HALVES ARE ONE CONTROL. Drawn rounded left and square right, and butted against a
+    square left / rounded right half, so they close into a single segmented pill instead of two
+    rounded rectangles. ControlBar does the butting: it marks both halves on bind and forces the
+    margin to zero between them, leaving every other button on the normal spacing formula.
 
-    The two halves do NOT overlap. ControlBar joins them at zero margin instead, because the
-    spacing formula works in centre distances and a wide pill made it land on a small positive
-    gap - two rounded rectangles rather than one segmented control. Square inner edges plus
-    zero margin is what makes the joint invisible when both halves are idle, and a straight
-    colour change when one of them is focused.
+    THE DIVIDER IS NOT IN THIS FILE. It is PillDividerDrawable, set as a foreground by
+    ControlButtonPresenterSelector, and that is not a stylistic choice - it is what worked. The
+    divider was first written as a second <item> in a <layer-list> here, which compiled correctly
+    every single time (gravity RIGHT|CENTER_VERTICAL, height 25dp, width from a dimen, drawable
+    resolving to the right resource) and drew nothing at any height of the pill. Tried in turn:
+    an <inset> wrapping a sized shape, a standalone drawable carrying its own <size>, and explicit
+    android:width/android:height on the item. Three ways of describing it, one result, verified by
+    measuring pixels at the seam rather than by looking. So the size reporting of a shape nested
+    in a layer is not something to hang a hairline on, and the line places itself instead.
+
+    Keeping the pill itself as a plain shape with three states, which is all it ever needed.
 -->
-<selector xmlns:android="http://schemas.android.com/apk/res/android" android:constantSize="true">
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+
     <item android:state_focused="true">
         <shape android:shape="rectangle">
             <solid android:color="@color/lb_control_button_color" />
@@ -24,6 +31,7 @@
                 android:bottomRightRadius="0dp" />
         </shape>
     </item>
+
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
             <solid android:color="@color/lb_control_button_color" />
@@ -34,6 +42,7 @@
                 android:bottomRightRadius="0dp" />
         </shape>
     </item>
+
     <item>
         <shape android:shape="rectangle">
             <solid android:color="#80000000" />

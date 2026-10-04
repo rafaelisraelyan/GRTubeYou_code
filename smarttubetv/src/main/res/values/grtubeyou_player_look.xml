@@ -83,7 +83,39 @@
         Keeping the radius at half the row is what keeps the two ends round rather than
         stadium-with-a-visible-flat-spot.
     -->
-    <dimen name="grtubeyou_control_radius_timeline">15dp</dimen>
+    <!--
+        The outline around the timeline track: HALF the plate, not half the row.
+
+        It used to be half of 30dp, which made a stadium as tall as the whole row - the slab the
+        request to "make the outline a bit bigger" produced, and which then read as a heavy
+        block with a thin line in it. Half of the 6dp plate below closes the ends on themselves
+        while staying the width of the bar.
+    -->
+    <dimen name="grtubeyou_control_radius_timeline">3dp</dimen>
+
+    <!--
+        How far the plate is pulled in from the top and bottom of the timeline row.
+
+        12dp off each side of a 30dp row leaves a 6dp plate: the height of the focused track,
+        and one dp more than the idle one. That is the whole point - the backing sits on the
+        bar instead of hovering 12dp above and below it.
+
+        NOT the same knob as the row height. The row stays 30dp because it is the grab target
+        for OK and the D-pad, and that has to survive the plate getting thinner; only the plate
+        gets smaller.
+    -->
+    <dimen name="grtubeyou_timeline_plate_inset_vertical">12dp</dimen>
+
+    <!--
+        The hairline between the like and dislike halves of the pill.
+
+        1dp, not 1px. A px here would be a half-dp line on an xhdpi television - the exact
+        hairlines this is imitating are device-independent, and a fraction of a dp rounds down
+        to nothing on a low-density screen, which is how a divider ends up invisible on the
+        one device where it matters. 1dp is one physical pixel on mdpi, two on xhdpi, and never
+        zero. Lower it here if the television turns out to be denser than that line looks.
+    -->
+    <dimen name="grtubeyou_control_divider_width">1dp</dimen>
 
     <!--
         How much narrower the timeline is than the rest of the overlay.

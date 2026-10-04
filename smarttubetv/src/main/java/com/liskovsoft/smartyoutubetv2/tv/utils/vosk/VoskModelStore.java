@@ -8,6 +8,7 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
+import androidx.core.content.ContextCompat;
 
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.smartyoutubetv2.common.prefs.SearchData;
@@ -281,6 +282,28 @@ public final class VoskModelStore {
     /**
      * Watches for the transfer to finish. Registered on the application context so
      * it outlives whatever screen started the download.
+     *
+     * GRTubeYou: the receiver is registered with RECEIVER_NOT_EXPORTED, and without it the app
+     * does not start at all on Android 14. MainApplication.onCreate calls ensureModel, which
+     * calls this, and on API 34+ registerReceiver throws
+     *
+     *     SecurityException: One of RECEIVER_EXPORTED or RECEIVER_NOT_EXPORTED should be
+     *     specified when a receiver isn't being registered exclusively for system broadcasts
+     *
+     * which killed the process before a single activity came up. It did not reproduce on older
+     * systems, which is why it lived: the requirement arrived with Android 14 and the app's
+     * targetSdk is 34.
+     *
+     * NOT_EXPORTED is the correct flag, not the permissive one. The filter carries a single
+     * action, DownloadManager.ACTION_DOWNLOAD_COMPLETE, and the only thing the receiver does
+     * with it is compare the id against the one this class stored itself - so a broadcast from
+     * any other app could not mean anything to it, and refusing to receive one loses nothing.
+     * System broadcasts still arrive; NOT_EXPORTED does not mean "not from the system".
+     *
+     * Through ContextCompat rather than the two Context overloads because the flag argument
+     * only exists from API 26 and this app's minSdk is 21 - the compat call is what keeps the
+     * old branch compiling away instead of being spelled out here. The project already does
+     * this in UhdHelper for the same reason.
      */
     private static void registerReceiver(final Context context) {
         if (sReceiverRegistered) {
@@ -289,7 +312,7 @@ public final class VoskModelStore {
 
         final Context app = context.getApplicationContext();
 
-        app.registerReceiver(new BroadcastReceiver() {
+        ContextCompat.registerReceiver(app, new BroadcastReceiver() {
             @Override
             public void onReceive(Context receiverContext, Intent intent) {
                 if (intent == null || !DownloadManager.ACTION_DOWNLOAD_COMPLETE.equals(intent.getAction())) {
@@ -304,7 +327,7 @@ public final class VoskModelStore {
 
                 onDownloadFinished(app, id);
             }
-        }, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE));
+        }, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), ContextCompat.RECEIVER_NOT_EXPORTED);
         sReceiverRegistered = true;
     }
 

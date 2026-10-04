@@ -13,6 +13,7 @@
  */
 package com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.playerglue.tooltips;
 
+import android.os.Build;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -224,9 +225,9 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
             // restores what the others change: background, image, geometry, scale.
             long actionId = action.getId();
             if (actionId == com.liskovsoft.smartyoutubetv2.tv.R.id.action_thumbs_up) {
-                applyPillHalf(vh, com.liskovsoft.smartyoutubetv2.tv.R.drawable.grtubeyou_pill_left);
+                applyPillHalf(vh, com.liskovsoft.smartyoutubetv2.tv.R.drawable.grtubeyou_pill_left, false);
             } else if (actionId == com.liskovsoft.smartyoutubetv2.tv.R.id.action_thumbs_down) {
-                applyPillHalf(vh, com.liskovsoft.smartyoutubetv2.tv.R.drawable.grtubeyou_pill_right);
+                applyPillHalf(vh, com.liskovsoft.smartyoutubetv2.tv.R.drawable.grtubeyou_pill_right, true);
             } else {
                 restoreButton(vh);
             }
@@ -322,7 +323,7 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
          * its own focused state) and the layout default is put back by
          * {@link #restoreButton} when the holder is recycled onto another action.
          */
-        private void applyPillHalf(ActionViewHolder vh, int pillDrawable) {
+        private void applyPillHalf(ActionViewHolder vh, int pillDrawable, boolean isRightHalf) {
             ViewGroup.LayoutParams iconLp = vh.mIcon.getLayoutParams();
             int span = iconLp.width;
             int marginStart = vh.mDefaultButtonMarginStart;
@@ -334,21 +335,63 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
                 marginStart = vh.mDefaultButtonMarginStart;
             }
 
+            // GRTubeYou: the right half starts at the seam, not a rounded-cap's width in from it.
+            //
+            // That margin is the half-overflow that keeps a SHORT count centred on the 48dp
+            // circle the button used to be. On the left half that is what we want - the pill's
+            // round cap sits in from the row's edge. On the right half the same offset lands on
+            // the SEAM and reopens the gap this work just closed, by more for a longer number:
+            // "352" is narrower than the circle and overflows zero, so it looked joined, while a
+            // six-digit count pushed the fill away from like's cap and the two halves split again.
+            //
+            // Zero, therefore, and for the right half only. The content keeps its own even
+            // padding inside the pill - IconBadgeDrawable adds the inset on both sides - so the
+            // icon and its number still sit centred in their own half.
+            if (isRightHalf) {
+                marginStart = 0;
+            }
+
             // The badge box sits at the top of the 64dp frame while neighbours'
             // glyphs sit centred. On the full-height pill that would park the thumb
             // in the pill's upper half, so the box is centred vertically. The badge
             // branch above recomputes this box on every bind, so nothing leaks into
             // recycled holders beyond this action.
+            //
+            // The left margin is written here too, and not only the gravity: the icon box and the
+            // pill are two SIBLINGS inside the same frame, so a change to one and not the other
+            // slides the number out from under its own backing. The badge branch already set
+            // them equal for the left half; zeroing it above for the right half has to be
+            // mirrored here or the two halves no longer line up.
             if (iconLp instanceof FrameLayout.LayoutParams) {
                 FrameLayout.LayoutParams fip = (FrameLayout.LayoutParams) iconLp;
-                if (fip.gravity != (Gravity.CENTER_VERTICAL | Gravity.START)) {
+                if (fip.gravity != (Gravity.CENTER_VERTICAL | Gravity.START)
+                        || fip.leftMargin != marginStart) {
                     fip.gravity = Gravity.CENTER_VERTICAL | Gravity.START;
+                    fip.leftMargin = marginStart;
                     vh.mIcon.setLayoutParams(fip);
                 }
             }
 
             ((ImageView) vh.mFocusableView).setImageDrawable(null);
             vh.mFocusableView.setBackgroundResource(pillDrawable);
+
+            // GRTubeYou: the divider belongs to the left half, because that half's right edge IS
+            // the seam - the right half's leading edge is only ever a seam when this half exists
+            // too, and would otherwise stand alone against the screen edge on a video where the
+            // like button is switched off.
+            //
+            // Set as a foreground rather than as another layer of the pill's own drawable: the
+            // layer form compiled correctly and drew nothing, three different ways of writing
+            // it, and PillDividerDrawable says why in its own comment. A foreground is handed
+            // the view's full bounds, so the line places itself and there is no intrinsic size
+            // for a parent to fail to report.
+            if (pillDrawable == com.liskovsoft.smartyoutubetv2.tv.R.drawable.grtubeyou_pill_left) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    vh.mFocusableView.setForeground(new PillDividerDrawable(
+                            vh.mFocusableView.getResources().getDimensionPixelSize(
+                                    com.liskovsoft.smartyoutubetv2.tv.R.dimen.grtubeyou_control_divider_width)));
+                }
+            }
             // GRTubeYou: so ControlBar can joint this half to the other one exactly. Set here and
             // cleared in restoreButton, on every bind, because holders are recycled.
             vh.mFocusableView.setTag(
@@ -372,6 +415,11 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
          */
         private void restoreButton(ActionViewHolder vh) {
             vh.mFocusableView.setBackground(null);
+            // The divider came with the pill and goes with it: a holder that once was the left
+            // half must not keep a seam drawn on it while it is showing the gear button.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                vh.mFocusableView.setForeground(null);
+            }
             // Cleared with the rest of the pill state: a holder that was a pill half and is now
             // an ordinary button must not go on being treated as half of the segmented pill.
             vh.mFocusableView.setTag(null);

@@ -128,8 +128,36 @@ public class ControlBar extends LinearLayout {
      */
     public static final String TAG_PILL_HALF = "grtubeyou_pill_half";
 
+    /**
+     * Reads that tag off a child of this ControlBar.
+     *
+     * <p>The tag is set on {@code mFocusableView}, and that is NOT the view this class is given.
+     * The inflated layout lb_control_button_secondary.xml is a FrameLayout wrapping two
+     * ImageViews, {@code @id/button} and {@code @id/icon}; the RecyclerView hands the ROOT of
+     * that layout to the row, so {@code getChildAt(i)} here is the FrameLayout while the tag
+     * sits one level down on the button.
+     *
+     * <p>Checking only the outer view therefore matched nothing, ever: the pill join was dead
+     * code from the moment it was written, the margin fell through to the spacing formula, and
+     * the two halves kept the gap that was supposed to have been removed. Hence the descent -
+     * the frame has exactly two children, so this costs nothing and does not depend on which of
+     * them the presenter happened to decorate.
+     */
     static boolean isPillHalf(View v) {
-        return TAG_PILL_HALF.equals(v.getTag());
+        if (TAG_PILL_HALF.equals(v.getTag())) {
+            return true;
+        }
+
+        if (v instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) v;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (TAG_PILL_HALF.equals(group.getChildAt(i).getTag())) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     @Override
