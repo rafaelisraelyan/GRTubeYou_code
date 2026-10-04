@@ -118,6 +118,26 @@
     <dimen name="grtubeyou_control_divider_width">1dp</dimen>
 
     <!--
+        Extra empty space between the like count and the divider.
+
+        Equal padding on both sides of the seam makes the LAYOUT symmetric; it does not make the
+        two gaps look equal, because what the eye reads is ink to ink and the assets do not fill
+        their boxes. Measured at density 2: the count's last glyph ended at x=384, the divider at
+        x=404, the thumb-down ink at x=430 - gaps of 20px and 25px. 16px of each is the 8dp
+        inset; the remaining 5px is about 4.5dp of transparent margin inside the thumb-down icon
+        plus the last digit's right bearing.
+
+        This is added to the like half's trailing inset only. It moves the number away from the
+        seam and brings the gaps together, and it deliberately does NOT touch the icon's padding
+        or shift the divider off the seam, because the divider belongs on the seam.
+
+        2.5dp, and approximate: the last glyph of the count differs per video, so the balance
+        will drift by a pixel or two. Exactness would need ink measured at runtime, for a
+        difference the divider hides anyway. One number, if it wants nudging.
+    -->
+    <dimen name="grtubeyou_control_pill_seam_inset">2.5dp</dimen>
+
+    <!--
         How much narrower the timeline is than the rest of the overlay.
 
         The row already sits inside ?attr/browsePaddingStart/End, which is what lines the

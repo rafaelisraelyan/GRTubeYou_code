@@ -53,6 +53,7 @@ public class IconBadgeDrawable extends Drawable {
     private final Paint mTextPaint;
     private final int mGap;
     private final int mLeftInset;
+    private final int mRightInset;
     private final Rect mIconPadding = new Rect();
     private final Rect mIconBounds = new Rect();
 
@@ -63,6 +64,16 @@ public class IconBadgeDrawable extends Drawable {
      *                   that circle rather than pushing the thumb off its centre.
      */
     public IconBadgeDrawable(Drawable icon, CharSequence text, int leftInset) {
+        this(icon, text, leftInset, leftInset);
+    }
+
+    /**
+     * @param leftInset  empty space before the icon
+     * @param rightInset empty space after the number. Equal to the left one everywhere except
+     *                   the like half of the vote pill, which passes more; why is written out
+     *                   at {@link #getIntrinsicWidth()}.
+     */
+    public IconBadgeDrawable(Drawable icon, CharSequence text, int leftInset, int rightInset) {
         if (icon == null) {
             throw new IllegalArgumentException("icon must not be null");
         }
@@ -77,6 +88,7 @@ public class IconBadgeDrawable extends Drawable {
 
         mGap = Math.round(iconHeight * GAP_RATIO);
         mLeftInset = Math.max(0, leftInset);
+        mRightInset = Math.max(0, rightInset);
 
         mTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         mTextPaint.setColor(COUNT_COLOR);
@@ -102,12 +114,34 @@ public class IconBadgeDrawable extends Drawable {
         // than padded. With the same inset on both sides the icon and the number are equidistant
         // from the two ends, and because the inset is added to BOTH sides the pill grows
         // symmetrically around the original centre: the thumb stays exactly where it was.
+        //
+        // THE TWO SIDES ARE NOT ALWAYS EQUAL ANY MORE, and only on the like half. Equal padding
+        // makes the LAYOUT symmetric, which is not the same as making the two gaps look equal:
+        // what the eye measures is ink to ink, and ink does not start where the box does.
+        // Measured on a 1080p set, density 2, with a four-glyph count:
+        //
+        //     number's last glyph ends   x=384
+        //     divider                    x=404   <- flush with this view's right edge
+        //     thumb-down ink starts       x=430
+        //     left gap  20px    right gap 25px
+        //
+        // 16px of that is the 8dp inset on each side, and the remaining 5px is the two assets:
+        // the thumb-down icon carries about 4.5dp of transparent margin inside its 32dp box, and
+        // the last digit carries its own right bearing. Neither is layout, and neither is
+        // constant across videos - a different count ends in a different glyph.
+        //
+        // So the right inset is raised for this half only, which moves the number away from the
+        // seam and brings the two gaps to the same value without touching the icon's own
+        // padding or pulling the divider off the seam, where it belongs. The balance is
+        // approximate by that 1-3px of glyph bearing and cannot be anything else; making it
+        // exact would mean measuring ink at runtime, for a difference nobody can see once the
+        // divider is doing its job.
         return mLeftInset
                 + mIconPadding.left
                 + mIcon.getIntrinsicWidth()
                 + mGap
                 + Math.round(mTextPaint.measureText(mText))
-                + mLeftInset;
+                + mRightInset;
     }
 
     @Override

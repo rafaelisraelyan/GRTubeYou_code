@@ -190,7 +190,20 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
                         .getDimensionPixelSize(R.dimen.lb_control_button_secondary_diameter);
                 int inset = Math.max(0, (circle - action.getIcon().getIntrinsicWidth()) / 2);
 
-                IconBadgeDrawable composed = new IconBadgeDrawable(action.getIcon(), badge, inset);
+                // GRTubeYou: the like half carries extra trailing space, and only the like half.
+            //
+            // Its right edge is the one that carries the divider, so that is the only gap a
+            // viewer compares side by side. Equal padding on both sides of the seam makes the
+            // layout symmetric but not the appearance, because ink does not start where the box
+            // does - measured, the count ended 5px short of what the thumb-down icon needed.
+            // IconBadgeDrawable explains the numbers and why the balance is approximate.
+            int seamInset = 0;
+            if (action.getId() == com.liskovsoft.smartyoutubetv2.tv.R.id.action_thumbs_up) {
+                seamInset = vh.mFocusableView.getResources().getDimensionPixelSize(
+                        com.liskovsoft.smartyoutubetv2.tv.R.dimen.grtubeyou_control_pill_seam_inset);
+            }
+
+            IconBadgeDrawable composed = new IconBadgeDrawable(action.getIcon(), badge, inset, inset + seamInset);
                 int width = composed.getIntrinsicWidth();
 
                 vh.mIcon.setImageDrawable(composed);
