@@ -26,11 +26,13 @@ import android.widget.TextView;
 import androidx.leanback.R;
 import androidx.leanback.widget.Action;
 import androidx.leanback.widget.PlaybackControlsRow;
+import androidx.leanback.widget.PlaybackControlsRow.MultiAction;
 import androidx.leanback.widget.Presenter;
 import androidx.leanback.widget.PresenterSelector;
 import com.liskovsoft.smartyoutubetv2.tv.ui.playback.actions.CountBadgeAction;
 import com.liskovsoft.smartyoutubetv2.tv.ui.playback.actions.IconBadgeDrawable;
 import com.liskovsoft.smartyoutubetv2.tv.ui.playback.actions.PaddingAction;
+import com.liskovsoft.smartyoutubetv2.tv.ui.playback.actions.TwoStateAction;
 
 /**
  * Displays primary and secondary controls for a {@link PlaybackControlsRow}.
@@ -191,13 +193,14 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
                 int inset = Math.max(0, (circle - action.getIcon().getIntrinsicWidth()) / 2);
 
                 // GRTubeYou: the like half carries extra trailing space, and only the like half.
-            //
-            // Its right edge is the one that carries the divider, so that is the only gap a
-            // viewer compares side by side. Equal padding on both sides of the seam makes the
-            // layout symmetric but not the appearance, because ink does not start where the box
-            // does - measured, the count ended 5px short of what the thumb-down icon needed.
-            // IconBadgeDrawable explains the numbers and why the balance is approximate.
-            int seamInset = 0;
+                //
+                // Its right edge is the one that carries the divider, so that is the only gap a
+                // viewer compares side by side. Equal padding on both sides of the seam makes the
+                // layout symmetric but not the appearance, because ink does not start where the
+                // box does - measured, the count ended 5px short of what the thumb-down icon
+                // needed. IconBadgeDrawable explains the numbers and why the balance is
+                // approximate.
+                int seamInset = 0;
             if (action.getId() == com.liskovsoft.smartyoutubetv2.tv.R.id.action_thumbs_up) {
                 seamInset = vh.mFocusableView.getResources().getDimensionPixelSize(
                         com.liskovsoft.smartyoutubetv2.tv.R.dimen.grtubeyou_control_pill_seam_inset);
@@ -237,10 +240,25 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
             // Holders are recycled across every button on both rows, so each branch
             // restores what the others change: background, image, geometry, scale.
             long actionId = action.getId();
+
+            // GRTubeYou: whether this vote has been cast, read from the action's own two-state
+            // index rather than from a new source of truth. PlayerUIController already toggles
+            // that index on press and re-syncs it from the video's like status when the item
+            // loads, TwoStateAction already keeps the two halves mutually exclusive, and
+            // setButtonState calls invalidateUi - so this row is re-bound with the answer before
+            // we are ever called. Nothing had to be added; the pill simply never asked.
+            //
+            // It becomes the view's selected state, which the existing selector draws, so neither
+            // half needed a second drawable. restoreButton clears it with the rest of the pill
+            // state, because the holders are recycled and a gear button carrying a lit background
+            // from its life as the like button would be worse than no mark at all.
+            boolean voted = action instanceof MultiAction
+                    && ((MultiAction) action).getIndex() == TwoStateAction.INDEX_ON;
+
             if (actionId == com.liskovsoft.smartyoutubetv2.tv.R.id.action_thumbs_up) {
-                applyPillHalf(vh, com.liskovsoft.smartyoutubetv2.tv.R.drawable.grtubeyou_pill_left, false);
+                applyPillHalf(vh, com.liskovsoft.smartyoutubetv2.tv.R.drawable.grtubeyou_pill_left, false, voted);
             } else if (actionId == com.liskovsoft.smartyoutubetv2.tv.R.id.action_thumbs_down) {
-                applyPillHalf(vh, com.liskovsoft.smartyoutubetv2.tv.R.drawable.grtubeyou_pill_right, true);
+                applyPillHalf(vh, com.liskovsoft.smartyoutubetv2.tv.R.drawable.grtubeyou_pill_right, true, voted);
             } else {
                 restoreButton(vh);
             }
@@ -336,7 +354,7 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
          * its own focused state) and the layout default is put back by
          * {@link #restoreButton} when the holder is recycled onto another action.
          */
-        private void applyPillHalf(ActionViewHolder vh, int pillDrawable, boolean isRightHalf) {
+        private void applyPillHalf(ActionViewHolder vh, int pillDrawable, boolean isRightHalf, boolean voted) {
             ViewGroup.LayoutParams iconLp = vh.mIcon.getLayoutParams();
             int span = iconLp.width;
             int marginStart = vh.mDefaultButtonMarginStart;
@@ -388,6 +406,19 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
             ((ImageView) vh.mFocusableView).setImageDrawable(null);
             vh.mFocusableView.setBackgroundResource(pillDrawable);
 
+            // GRTubeYou: this half is lit while the vote it stands for is cast.
+            //
+            // Applied with the background that draws it, and unconditionally rather than on
+            // change: View.setSelected dispatches its own state-change notification only when
+            // the value actually flips, so a per-bind write costs a comparison and the caller
+            // does not have to remember what the holder was showing last time.
+            //
+            // This is the mark a glance reads. Without it the two halves are identical until
+            // YouTube's own like status arrives, and after a press the only thing that says
+            // the vote landed is the icon's tint - which a 30% fill over an already dark scrim
+            // is far easier to notice than.
+            vh.mFocusableView.setSelected(voted);
+
             // GRTubeYou: the divider belongs to the left half, because that half's right edge IS
             // the seam - the right half's leading edge is only ever a seam when this half exists
             // too, and would otherwise stand alone against the screen edge on a video where the
@@ -428,6 +459,10 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
          */
         private void restoreButton(ActionViewHolder vh) {
             vh.mFocusableView.setBackground(null);
+            // The lit half goes with the pill: a holder that once was the like button must not
+            // keep a vote lit while it is showing the gear. Only reachable for the non-vote
+            // buttons, but the flag is the holder's state and the holder is recycled.
+            vh.mFocusableView.setSelected(false);
             // The divider came with the pill and goes with it: a holder that once was the left
             // half must not keep a seam drawn on it while it is showing the gear button.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
