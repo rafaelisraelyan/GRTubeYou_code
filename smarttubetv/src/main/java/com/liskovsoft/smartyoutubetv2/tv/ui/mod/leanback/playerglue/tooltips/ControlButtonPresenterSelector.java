@@ -375,12 +375,29 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
             // slides the number out from under its own backing. The badge branch already set
             // them equal for the left half; zeroing it above for the right half has to be
             // mirrored here or the two halves no longer line up.
+            // GRTubeYou: a half with no number is a CIRCLE, and the thumb has to sit in the middle
+            // of it. Forcing START was harmless while every half carried a count - the icon box
+            // was then exactly as wide as the pill, so horizontal gravity decided nothing - but
+            // with no badge the box is the layout's 32dp inside a 48dp pill, and the thumb went to
+            // the start edge: flush against the round cap on the left half, and pressed against
+            // the divider on the right one, with 16dp of dead pill on the far side. Measured, the
+            // gap from the divider to the thumb was 9px against 25px on the counted side.
+            //
+            // So: centre it when the box is narrower than the pill, and keep START otherwise.
+            // Margin is 0 in the centred case for the same reason it is 0 on the right half -
+            // centring already supplies the 8dp of slack on each side, and adding a margin on
+            // top would push the thumb off centre.
+            boolean iconBoxFitsPill = iconLp.width > 0 && span <= iconLp.width;
+            int iconGravity = iconBoxFitsPill
+                    ? Gravity.CENTER_VERTICAL | Gravity.START
+                    : Gravity.CENTER;
+            int iconMargin = iconBoxFitsPill ? marginStart : 0;
+
             if (iconLp instanceof FrameLayout.LayoutParams) {
                 FrameLayout.LayoutParams fip = (FrameLayout.LayoutParams) iconLp;
-                if (fip.gravity != (Gravity.CENTER_VERTICAL | Gravity.START)
-                        || fip.leftMargin != marginStart) {
-                    fip.gravity = Gravity.CENTER_VERTICAL | Gravity.START;
-                    fip.leftMargin = marginStart;
+                if (fip.gravity != iconGravity || fip.leftMargin != iconMargin) {
+                    fip.gravity = iconGravity;
+                    fip.leftMargin = iconMargin;
                     vh.mIcon.setLayoutParams(fip);
                 }
             }
