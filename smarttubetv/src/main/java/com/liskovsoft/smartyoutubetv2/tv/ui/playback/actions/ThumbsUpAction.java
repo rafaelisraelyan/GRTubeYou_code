@@ -10,7 +10,13 @@ public class ThumbsUpAction extends TwoStateAction implements CountBadgeAction {
     private String mBadgeText;
 
     public ThumbsUpAction(Context context) {
-        super(context, R.id.action_thumbs_up, R.drawable.lb_ic_thumb_up, false);
+        // GRTubeYou: tint with the scheme's accent rather than the player's near-white highlight,
+        // so a cast vote is something you can see at a glance from across the room. The default
+        // that the one-argument overload would use was already doing this - it tinted the thumb on
+        // every vote - but at #B3FFFFFF on a white icon, which is invisible. VoteIconTint picks
+        // the accent and falls back to the brand red when the scheme's is too dark to read.
+        super(context, R.id.action_thumbs_up, R.drawable.lb_ic_thumb_up,
+                VoteIconTint.resolve(context), false);
 
         String[] labels = new String[2];
         // Note, labels denote the action taken when clicked
