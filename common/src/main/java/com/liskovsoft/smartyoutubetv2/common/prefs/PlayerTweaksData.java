@@ -63,7 +63,7 @@ public class PlayerTweaksData implements ProfileChangeListener {
     public static final int PLAYER_BUTTON_DEFAULT = PLAYER_BUTTON_PLAY_PAUSE | PLAYER_BUTTON_PREVIOUS |
             PLAYER_BUTTON_NEXT | PLAYER_BUTTON_OPEN_CHANNEL | PLAYER_BUTTON_SUBSCRIBE |
             PLAYER_BUTTON_LIKE | PLAYER_BUTTON_DISLIKE | PLAYER_BUTTON_HIGH_QUALITY |
-            PLAYER_BUTTON_PLAYER_SETTINGS;
+            PLAYER_BUTTON_PLAYER_SETTINGS | PLAYER_BUTTON_CHAT;
 
     /**
      * GRTubeYou: the trimmed set as it shipped in 32.67 beta1/beta2 - everything above
@@ -76,16 +76,32 @@ public class PlayerTweaksData implements ProfileChangeListener {
      * migration the button would appear only on fresh installs and on devices that had
      * never enabled the setting.
      */
-    private static final int PLAYER_BUTTON_DEFAULT_GRTUBEYOU_V1 =
+    static final int PLAYER_BUTTON_DEFAULT_GRTUBEYOU_V1 =
             PLAYER_BUTTON_PLAY_PAUSE | PLAYER_BUTTON_PREVIOUS |
             PLAYER_BUTTON_NEXT | PLAYER_BUTTON_OPEN_CHANNEL | PLAYER_BUTTON_SUBSCRIBE |
             PLAYER_BUTTON_LIKE | PLAYER_BUTTON_DISLIKE | PLAYER_BUTTON_PLAYER_SETTINGS;
 
     /**
+     * GRTubeYou: the set that shipped through 32.67 beta14/beta15 - the trimmed nine without
+     * comments. Kept only so the migration can recognise it.
+     *
+     * <p>Same reason as {@link #PLAYER_BUTTON_DEFAULT_GRTUBEYOU_V1} above, and it is the
+     * reason this change needs a mask of its own at all: {@code mPlayerButtons} is persisted, so
+     * adding CHAT to {@link #PLAYER_BUTTON_DEFAULT} on its own would light the button up on
+     * fresh installs only. Everyone already on beta would keep not seeing it, and the changelog
+     * would be describing something that did not happen to them.
+     */
+    static final int PLAYER_BUTTON_DEFAULT_GRTUBEYOU_V2 =
+            PLAYER_BUTTON_PLAY_PAUSE | PLAYER_BUTTON_PREVIOUS |
+            PLAYER_BUTTON_NEXT | PLAYER_BUTTON_OPEN_CHANNEL | PLAYER_BUTTON_SUBSCRIBE |
+            PLAYER_BUTTON_LIKE | PLAYER_BUTTON_DISLIKE | PLAYER_BUTTON_HIGH_QUALITY |
+            PLAYER_BUTTON_PLAYER_SETTINGS;
+
+    /**
      * GRTubeYou: the set that used to be the default, kept only so the migration
      * below can recognise it. Do not use it as a default anywhere.
      */
-    private static final int PLAYER_BUTTON_DEFAULT_LEGACY = PLAYER_BUTTON_SEARCH | PLAYER_BUTTON_PIP |
+    static final int PLAYER_BUTTON_DEFAULT_LEGACY = PLAYER_BUTTON_SEARCH | PLAYER_BUTTON_PIP |
             PLAYER_BUTTON_SCREEN_DIMMING | PLAYER_BUTTON_VIDEO_SPEED | PLAYER_BUTTON_VIDEO_STATS |
             PLAYER_BUTTON_OPEN_CHANNEL | PLAYER_BUTTON_SUBTITLES | PLAYER_BUTTON_SUBSCRIBE |
             PLAYER_BUTTON_LIKE | PLAYER_BUTTON_DISLIKE | PLAYER_BUTTON_ADD_TO_PLAYLIST |
@@ -851,18 +867,7 @@ public class PlayerTweaksData implements ProfileChangeListener {
         // old 19-button set and saw no change at all. Anyone whose stored value is
         // still exactly the old default has clearly not touched this setting, so
         // move them onto the trimmed one. A custom set is left untouched.
-        if (mPlayerButtons == PLAYER_BUTTON_DEFAULT_LEGACY) {
-            mPlayerButtons = PLAYER_BUTTON_DEFAULT;
-        }
-
-        // GRTubeYou: same reasoning one step on. The quality button went back on the row
-        // after 32.67 beta2 shipped, so anyone still holding exactly the beta default has
-        // not touched this setting and should see the button. Tested against the exact mask,
-        // not a superset test: "contains every flag we want" would also match a viewer who
-        // deliberately switched quality OFF, and would switch it back on behind their back.
-        if (mPlayerButtons == PLAYER_BUTTON_DEFAULT_GRTUBEYOU_V1) {
-            mPlayerButtons = PLAYER_BUTTON_DEFAULT;
-        }
+        mPlayerButtons = migrateStoredDefaultSets(mPlayerButtons);
 
         // GRTubeYou: the stats button ("Информация для админов") used to sit on the row
         // where the quality button belongs. Anyone holding stats but not quality gets the
@@ -873,8 +878,51 @@ public class PlayerTweaksData implements ProfileChangeListener {
         // purpose AND switched stats ON will get quality back. That combination is
         // self-contradictory (it asks for the admin panel instead of the resolution
         // picker), and enumerating exact masks cannot cover every stored set the way the
-        // two migrations above could, so the bit test wins over another mask list.
+        // migrations above can, so the bit test wins over another mask list.
         mPlayerButtons = migrateStatsToQuality(mPlayerButtons);
+    }
+
+    /**
+     * GRTubeYou: move a stored button set that is still exactly one of the old defaults onto
+     * the current one.
+     *
+     * <p>{@code mPlayerButtons} is persisted, so every change to {@link #PLAYER_BUTTON_DEFAULT}
+     * does nothing to an installed app without a migration like this. Three defaults have been
+     * retired so far - the 19-button one, the trimmed eight, and the trimmed nine without
+     * comments - and each needed its own mask.
+     *
+     * <p>Exact equality, on purpose, and the reason is the same in all three cases: a test like
+     * "missing every flag we want" is shorter and wrong. It matches a viewer who deliberately
+     * switched the button OFF and puts it back on behind their back. Only someone still holding
+     * the shipped default verbatim has, by definition, not touched the setting.
+     *
+     * <p>The alternative - stamping a version alongside the preference and branching on it - is
+     * the cleaner design and is not taken here, because it would change the shape of a
+     * preference file to avoid adding a constant to a file that already has three of them.
+     *
+     * <p>Pure, so this is testable: PlayerTweaksData needs an AppPrefs, a test does not. Same
+     * reason {@link #migrateStatsToQuality} is pure, and it should have been done for these two
+     * from the start.
+     */
+    static int migrateStoredDefaultSets(int stored) {
+        // The 19-button set that used to be the default.
+        if (stored == PLAYER_BUTTON_DEFAULT_LEGACY) {
+            return PLAYER_BUTTON_DEFAULT;
+        }
+
+        // GRTubeYou: quality went back on the row after 32.67 beta2 shipped.
+        if (stored == PLAYER_BUTTON_DEFAULT_GRTUBEYOU_V1) {
+            return PLAYER_BUTTON_DEFAULT;
+        }
+
+        // GRTubeYou: and the comments button joined the row for 32.67 beta16. The default set
+        // has moved on three times now, and each move needed its own mask; that is the cost of
+        // persisting the setting, and it is cheaper than the version stamp above.
+        if (stored == PLAYER_BUTTON_DEFAULT_GRTUBEYOU_V2) {
+            return PLAYER_BUTTON_DEFAULT;
+        }
+
+        return stored;
     }
 
     /**
