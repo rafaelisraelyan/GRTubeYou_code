@@ -206,13 +206,19 @@ public class ScreensaverManager {
             return;
         }
 
-        Log.d(TAG, "Starting auto hide ui timer...");
+        // GRTubeYou: this said "auto hide ui timer", copied from PlayerUIController, and it is
+        // the screen-off timer. It cost real time: in a bug report log the screensaver logging
+        // that phrase reads as the player's overlay timer chasing something, and chasing that is
+        // what I did before reading the code. The two timers are unrelated and must not read
+        // alike. Logging the arming once, when the callback is actually posted, for the same
+        // reason PlayerUIController does: disableTimeout() is called from here, so logging in
+        // both made every single arming print a start and a stop.
+        Log.d(TAG, "Arming screensaver in %s sec...", getTweaksData().getScreenOffTimeoutSec());
         disableTimeout();
         Utils.postDelayed(mTimeoutHandler, getTweaksData().getScreenOffTimeoutSec() * 1_000L);
     }
 
     private void disableTimeout() {
-        Log.d(TAG, "Stopping auto hide ui timer...");
         Utils.removeCallbacks(mTimeoutHandler);
     }
 

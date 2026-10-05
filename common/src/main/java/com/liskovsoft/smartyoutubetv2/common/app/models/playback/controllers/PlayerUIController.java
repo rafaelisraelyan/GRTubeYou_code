@@ -60,6 +60,7 @@ public class PlayerUIController extends BasePlayerController {
     private boolean mDebugViewEnabled;
     private boolean mIsMetadataLoaded;
     private long mOverlayHideTimeMs;
+    private int mConsecutiveUiAutoHideRechecks;
     private final Runnable mSuggestionsResetHandler = () -> {
         if (getPlayer() == null) {
             return;
@@ -71,15 +72,33 @@ public class PlayerUIController extends BasePlayerController {
             return;
         }
 
-        // Playing the video and dialog overlay isn't shown
-        if (getPlayer().isPlaying() && !getAppDialogPresenter().isDialogShown()) {
-            if (getPlayer().isControlsShown()) { // don't hide when suggestions is shown
+        UiAutoHidePolicy.Action action = UiAutoHidePolicy.decide(
+                getPlayer().isPlaying(),
+                getPlayer().getPlayWhenReady(),
+                getAppDialogPresenter().isDialogShown(),
+                getPlayer().isControlsShown());
+
+        switch (action) {
+            case HIDE_OVERLAY:
                 getPlayer().showOverlay(false);
                 mOverlayHideTimeMs = System.currentTimeMillis();
-            }
-        } else {
-            // in seeking state? doing recheck...
-            enableUiAutoHideTimeout();
+                break;
+            case RECHECK:
+                // Bounded. The old code re-armed unconditionally from here, so a paused video
+                // produced 475 timer restarts at exactly one every 3 seconds, and 952 of a user's
+                // 1495 log lines were this loop. see UiAutoHidePolicy for why the states that
+                // still wait cannot be waited on forever.
+                if (UiAutoHidePolicy.mayRecheck(mConsecutiveUiAutoHideRechecks)) {
+                    armUiAutoHideTimeout(mConsecutiveUiAutoHideRechecks + 1);
+                } else {
+                    Log.d(TAG, "Auto-hide giving up after %d rechecks; overlay stays until something re-arms it",
+                            mConsecutiveUiAutoHideRechecks);
+                }
+                break;
+            case KEEP_VISIBLE:
+            default:
+                // Deliberately arms nothing. Resuming playback re-arms it - see onPlay().
+                break;
         }
     };
     private final Runnable mSetSubtitleButtonState = this::setSubtitleButtonState;
@@ -122,6 +141,21 @@ public class PlayerUIController extends BasePlayerController {
         if (shown) {
             enableUiAutoHideTimeout();
         }
+    }
+
+    /**
+     * GRTubeYou: playback resuming is what re-arms the auto-hide timer.
+     *
+     * <p>Necessary because of {@link UiAutoHidePolicy#KEEP_VISIBLE}. The timer is no longer
+     * re-armed from inside itself while the video is paused, which is the fix - but that means
+     * nothing is scheduled when the viewer presses play, so without this the overlay would never
+     * hide again after a pause. {@code ExoPlayerController} fires this on
+     * {@code STATE_READY &amp;&amp; playWhenReady}, which is exactly the resume transition and also
+     * the transition out of a buffering stall.
+     */
+    @Override
+    public void onPlay() {
+        enableUiAutoHideTimeout();
     }
 
     @Override
@@ -641,15 +675,40 @@ public class PlayerUIController extends BasePlayerController {
     }
 
     private void disableUiAutoHideTimeout() {
-        Log.d(TAG, "Stopping auto hide ui timer...");
         mHandler.removeCallbacks(mUiAutoHideHandler);
     }
 
+    /**
+     * Arm the auto-hide timer from outside the handler, which is a fresh decision: the recheck
+     * budget goes back to zero.
+     */
     private void enableUiAutoHideTimeout() {
-        Log.d(TAG, "Starting auto hide ui timer...");
-        disableUiAutoHideTimeout();
-        if (mEngineReady && getPlayerData().getUiHideTimeoutSec() > 0) {
-            mHandler.postDelayed(mUiAutoHideHandler, getPlayerData().getUiHideTimeoutSec() * 1_000L);
+        armUiAutoHideTimeout(0);
+    }
+
+    /**
+     * @param consecutiveRechecks how many times the handler has re-armed itself since the last
+     *                            call from outside. Passed in rather than reset here, because
+     *                            resetting it on every re-arm would make the bound unreachable -
+     *                            the re-arm path goes through this method too.
+     *
+     * <p> <b>GRTubeYou: one log line per arming, not two.</b> This used to log in both
+     * {@link #disableUiAutoHideTimeout()} and here, while here also called that one. So a single
+     * arming printed "Starting auto hide ui timer..." and then "Stopping auto hide ui timer..." -
+     * and because the re-arm path is the bug above, a paused video printed both every three
+     * seconds for as long as it stayed paused. In the user's log that was 952 of 1495 lines. The
+     * line is now printed only when a callback is actually posted, and it says for how long, so
+     * the remaining lines in a log can be believed.
+     */
+    private void armUiAutoHideTimeout(int consecutiveRechecks) {
+        mHandler.removeCallbacks(mUiAutoHideHandler);
+        mConsecutiveUiAutoHideRechecks = consecutiveRechecks;
+
+        int timeoutSec = getPlayerData().getUiHideTimeoutSec();
+
+        if (mEngineReady && timeoutSec > 0) {
+            Log.d(TAG, "Arming ui auto-hide in %s sec (recheck %d)...", timeoutSec, consecutiveRechecks);
+            mHandler.postDelayed(mUiAutoHideHandler, timeoutSec * 1_000L);
         }
     }
 
