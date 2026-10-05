@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import com.liskovsoft.appupdatechecker2.AppUpdateChecker;
 import com.liskovsoft.appupdatechecker2.AppUpdateCheckerListener;
+import com.liskovsoft.sharedutils.helpers.AppInfoHelpers;
 import com.liskovsoft.sharedutils.helpers.MessageHelpers;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences;
@@ -60,12 +61,85 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
                 String[] urls = context.getResources().getStringArray(betaUrls);
 
                 if (urls.length > 0) {
-                    return appendCacheBuster(urls);
+                    return withVersionedProbeFirst(context, urls, "version-beta");
                 }
             }
         }
 
-        return appendCacheBuster(context.getResources().getStringArray(R.array.update_urls));
+        return withVersionedProbeFirst(context, context.getResources().getStringArray(R.array.update_urls), "version");
+    }
+
+    /**
+     * GRTubeYou: ask for the manifest of the NEXT version first, then fall back to the standing one.
+     *
+     * <p>Why this exists, measured rather than assumed. A viewer on 32.68 (2502) with the beta
+     * switch on kept being told "no update available" while the beta channel was serving 2504. The
+     * log showed the right channel and the right URL, and a completed download - the device simply
+     * received a manifest whose newest entry was 2501. The server was asked for that exact URL, with
+     * that exact timestamp, and it answers 2504.
+     *
+     * <p>So the body was stale on the way in. The existing defence against that is
+     * {@link #appendCacheBuster}, which appends {@code ?t=<millis>}, and it does not work here.
+     * Against raw.githubusercontent.com:
+     *
+     * <pre>
+     *   no headers at all            X-Cache: HIT
+     *   Cache-Control: no-cache      X-Cache: HIT
+     *   Cache-Control: no-store      X-Cache: HIT
+     *   Pragma: no-cache             X-Cache: HIT
+     *   a path never requested       X-Cache: MISS   &lt;- the only thing that works
+     * </pre>
+     *
+     * Request headers do not revalidate that CDN, so "no-cache" is a comment, not a mechanism.
+     * What does work is the path being new. Hence the publisher writes a second manifest named
+     * after the versionCode, and this asks for the one that would be the update: installed + 1.
+     *
+     * <p>Deliberately one request, not a scan. A 404 costs one round trip and the fallback below
+     * covers it; walking a range would put several requests in the path of every viewer who is
+     * already up to date, which is most of them, most of the time.
+     *
+     * <p>No new logic is needed for the fallback: {@code AppVersionChecker} already walks the array
+     * and takes the first URL that yields parseable JSON, so a 404 on the first entry moves it to
+     * the next one by itself. That is why this is a change of what is requested rather than of how
+     * the answer is handled.
+     */
+    private static String[] withVersionedProbeFirst(Context context, String[] standingUrls, String versionedPrefix) {
+        List<String> result = new ArrayList<>();
+
+        try {
+            int nextCode = AppInfoHelpers.getAppVersionCode(context) + 1;
+            String nextManifest = versionedUrlTemplate(standingUrls[0], versionedPrefix, nextCode);
+
+            if (nextManifest != null) {
+                result.add(nextManifest);
+            }
+        } catch (Exception e) {
+            // A device that cannot name its own version gets the standing manifest. Not fatal: that
+            // is the behaviour this had before, so the worst case is the old problem.
+            Log.d(TAG, "could not resolve the next version's manifest, falling back: " + e.getMessage());
+        }
+
+        for (String url : standingUrls) {
+            result.add(url);
+        }
+
+        return appendCacheBuster(result.toArray(new String[0]));
+    }
+
+    /**
+     * Turns {@code .../version-beta.json} into {@code .../version-beta-<code>.json}.
+     *
+     * @return null when the URL is not shaped the way the publisher writes them, so an unexpected
+     *         resource layout produces the standing URL rather than a nonsense request.
+     */
+    private static String versionedUrlTemplate(String standingUrl, String versionedPrefix, int code) {
+        int dot = standingUrl.lastIndexOf(".json");
+
+        if (dot <= 0) {
+            return null;
+        }
+
+        return standingUrl.substring(0, dot) + "-" + code + standingUrl.substring(dot);
     }
 
     /**
