@@ -68,29 +68,31 @@ public class HQDialogController extends BasePlayerController {
     /**
      * GRTubeYou: the quality button on the control row.
      *
-     * <p>Opens the video format list on its own, not the nine-category "extended playback
-     * settings" dialog. The button says "quality" and nothing else, so a viewer who pressed
-     * it to go from 1440p back to 1080p should land on the list, not on a menu they have to
-     * read to find the same list inside.
+     * <p>Opens the video format list directly, and by "directly" it means THE SAME WINDOW, not
+     * a lookalike. There was already a perfectly good one - radio buttons, the current format
+     * ticked in the accent colour, reachable as gear -&gt; extended playback settings -&gt; video
+     * format - and this points at it rather than building a second. Same title string too
+     * (R.string.title_video_formats), because a viewer who has seen that window should not meet
+     * a differently-named one from the same button.
+     *
+     * <p>The whole change is the absence of a line. AppDialogPresenter defaults isExpandable to
+     * TRUE - resetData sets it, and only two controllers bother turning it off - and
+     * AppDialogFragment.show() honours it when the dialog has exactly ONE category: it skips
+     * building a row altogether and calls the same onPreferenceDisplayDialog a click would have.
+     * One radio-list category therefore opens its own list with no intermediate step, and that
+     * code was written long before this button existed.
+     *
+     * <p>So why was there a step? appendOptions(mCategories), below, appends a SECOND category,
+     * and two categories take the row-building branch instead. That second one was Auto Frame
+     * Rate, contributed by AutoFrameRateController into this dialog's own map - which is how a
+     * window called "Video format" ended up offering an unrelated video setting.
+     *
+     * <p>Leaving it out is therefore also a reachability change, and worth saying out loud:
+     * Auto Frame Rate keeps its own row in Settings -&gt; Player -&gt; Buttons and its own tile in
+     * the settings list. It is two lines to put back if it belongs here after all.
      *
      * <p>Audio formats are left out on purpose: they are a different decision with a different
      * failure mode, and the button that says "quality" should not be the one that loses sound.
-     *
-     * <p>ONE ROW PER FORMAT, so the button lands on the list instead of on a row that opens it.
-     * Every list type in AppPreferenceManager becomes a Preference row that you press to reach
-     * the list underneath, so a radio-list category titled "quality" meant the viewer pressed
-     * quality, got "quality", and had to press it again. A flat list cannot do that - there is
-     * nothing to expand.
-     *
-     * <p>Not appending mCategories is deliberate and is the other half of the change. Those
-     * categories are contributed by other controllers - that is how "Auto Frame Rate" arrived
-     * here - and they land as rows too, so the window titled "Video quality" was also offering
-     * an unrelated setting. Auto Frame Rate keeps its own row in Settings -&gt; Player -&gt;
-     * Buttons and its own tile in the settings list.
-     *
-     * <p>The active format is marked with a bullet in the title, because a flat list of buttons
-     * has no radio tick of its own and "which resolution am I on" is the one thing the viewer
-     * opens this window to find out.
      */
     private void onVideoQualityClicked() {
         if (getPlayer() == null) {
@@ -111,32 +113,17 @@ public class HQDialogController extends BasePlayerController {
 
         fitVideoIntoDialog();
 
-        for (FormatItem format : videoFormats) {
-            mAppDialogPresenter.appendSingleButton(formatRow(format));
-        }
+        addCategoryInt(OptionCategory.from(
+                VIDEO_FORMATS_ID,
+                OptionCategory.TYPE_RADIO_LIST,
+                getContext().getString(R.string.title_video_formats),
+                UiOptionItem.from(videoFormats, this::selectFormatOption, getContext().getString(R.string.option_disabled))));
 
-        mAppDialogPresenter.showDialog(getContext().getString(R.string.action_high_quality), this::onDialogHide);
+        appendOptions(mCategoriesInt);
+
+        mAppDialogPresenter.showDialog(getContext().getString(R.string.title_video_formats), this::onDialogHide);
     }
 
-    /**
-     * GRTubeYou: one row for one format, with the active one marked.
-     *
-     * <p>Built through the FormatItem factory and not the title-taking overloads, because only
-     * the former sets the format the row carries back to the player.
-     */
-    private OptionItem formatRow(FormatItem format) {
-        UiOptionItem option = (UiOptionItem) UiOptionItem.from(
-                format, this::selectFormatOption, getContext().getString(R.string.option_disabled));
-
-        if (option != null && format.isSelected()) {
-            // A bullet rather than a new string resource: it is punctuation, not language, and it
-            // has to render the same in every locale. Putting it in strings.xml would mean asking
-            // a translator to decide where a marker goes.
-            option.setTitle("• " + option.getTitle());
-        }
-
-        return option;
-    }
 
     private void addQualityCategories() {
         if (getPlayer() == null) {

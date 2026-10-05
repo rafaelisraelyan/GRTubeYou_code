@@ -125,23 +125,6 @@ public class UiOptionItem implements OptionItem {
         return mTitle;
     }
 
-    /**
-     * GRTubeYou: replace the title of an item built from a format.
-     *
-     * <p>Exists because the only factory that carries a {@link FormatItem} is the one taking it,
-     * and that one derives the title from the format. The overloads that take a title do not set
-     * {@code mFormat}, and {@link #toFormat} reads that field rather than {@code getData()}, so
-     * an item built from a title alone reaches the player as a null format and the tap does
-     * nothing. A third set of factory overloads would have been the alternative; a setter is
-     * smaller and says exactly what it does.
-     *
-     * <p>Used to mark the active format in the quality list, which is a flat list of rows and so
-     * has no radio tick of its own to show it.
-     */
-    public void setTitle(CharSequence title) {
-        mTitle = title;
-    }
-
     @Override
     public CharSequence getDescription() {
         return mDescription;
