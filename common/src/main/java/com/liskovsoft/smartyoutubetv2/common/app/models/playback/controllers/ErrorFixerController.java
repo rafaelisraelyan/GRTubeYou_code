@@ -25,9 +25,53 @@ public class ErrorFixerController extends BasePlayerController implements OnLong
     private final BufferingDetector mBufferingDetector = new BufferingDetector(this);
     private VideoLoaderController mVideoLoaderController;
 
+    /**
+     * GRTubeYou: recovery attempts made for the CURRENT video.
+     *
+     * <p>Reset together with the buffering statistics in {@link #onNewVideo(Video)}, so a blip on
+     * one video does not spend the budget of the next.
+     */
+    private int mRecoveryAttempts;
+
     @Override
     public void onInit() {
         mVideoLoaderController = getController(VideoLoaderController.class);
+    }
+
+    /**
+     * GRTubeYou: one attempt, counted, and a hard stop once the budget is gone.
+     *
+     * <p>This is the fix for an unbounded loop found in a bug report log. With no network at all the
+     * player reloaded the video every six seconds for minutes - "Probably no internet connection"
+     * followed immediately by "Reloading the video...", and around it, forever. Nothing crashed, so
+     * there was no stack trace to find and no error on screen: the viewer just saw a screen that
+     * looked hung.
+     *
+     * <p>Two deliberate choices:
+     *
+     * <ul>
+     *     <li><b>The error is shown when we give up, not on every attempt.</b> Announcing each
+     *     failed attempt would replace the hanging screen with a toast that vanishes - louder and
+     *     less useful. One message that stays, saying the video could not be loaded, is the thing a
+     *     viewer can act on.</li>
+     *     <li><b>Nothing is torn down.</b> The player is left exactly as it is. Returning here
+     *     skips the reload rather than introducing a path that finishes the activity or clears
+     *     state, because that is a new failure mode invented while fixing an old one.</li>
+     * </ul>
+     */
+    private boolean tryRecovery(String reason) {
+        if (!PlaybackRecoveryPolicy.mayRetry(mRecoveryAttempts)) {
+            Log.e(TAG, "Giving up after %d recovery attempts (%s). Leaving the player as it is.",
+                    mRecoveryAttempts, reason);
+            MessageHelpers.showLongMessage(getContext(),
+                    getContext().getString(R.string.msg_playback_recovery_failed));
+            return false;
+        }
+
+        mRecoveryAttempts++;
+        Log.d(TAG, "Recovery attempt %d of %d (%s)",
+                mRecoveryAttempts, PlaybackRecoveryPolicy.MAX_ATTEMPTS, reason);
+        return true;
     }
 
     @Override
@@ -47,12 +91,18 @@ public class ErrorFixerController extends BasePlayerController implements OnLong
             getMainController().onPlayEnd();
         } else if (isOfflineVideo() && isSubtitlesEnabled()) {
             // Long loading subtitles cause hangs
+            if (!tryRecovery("subtitles hang")) {
+                return;
+            }
             disableSubtitles();
             mVideoLoaderController.reloadVideo();
         } else if (!mBufferingDetector.isPlayable()) {
             if (getPlayerTweaksData().getPlayerDataSource() != PlayerTweaksData.PLAYER_DATA_SOURCE_OKHTTP
                 && getPlayerTweaksData().getPreferredDnsType() != PlayerTweaksData.DNS_TYPE_SYSTEM
                 && !getPlayerTweaksData().isNetworkErrorFixingDisabled()) {
+                if (!tryRecovery("wrong DNS")) {
+                    return;
+                }
                 // Wrong DNS resolving could cause hanging at start
                 // Do switch to only engine that respects custom DNS settings
                 MessageHelpers.showLongMessage(getContext(), "Fixing wrong DNS resolving...");
@@ -60,11 +110,17 @@ public class ErrorFixerController extends BasePlayerController implements OnLong
                 mVideoLoaderController.restartEngine();
             } else {
                 // Also, some clients like ANDROID_REEL may just hang at start
+                if (!tryRecovery("stalled client")) {
+                    return;
+                }
                 MessageHelpers.showLongMessage(getContext(), "Fixing stalled client...");
                 YouTubeServiceManager.instance().switchNextClientNow();
                 mVideoLoaderController.reloadVideo();
             }
         } else {
+            if (!tryRecovery("playback stalled")) {
+                return;
+            }
             // NOTE: The bug. Avoid calling reloadVideo() after lowering the quality.
             // This will change current format to 'Disabled'. Do restartEngine() instead.
             //lowerVideoQuality();
@@ -100,6 +156,10 @@ public class ErrorFixerController extends BasePlayerController implements OnLong
 
     @Override
     public void onNewVideo(Video item) {
+        // GRTubeYou: the recovery budget is per video. A network blip during one video must not
+        // spend what the next one gets, or the first video a viewer opens after reconnecting is
+        // the one that gets no fixes at all.
+        mRecoveryAttempts = 0;
         mBufferingDetector.start();
     }
 
@@ -304,15 +364,37 @@ public class ErrorFixerController extends BasePlayerController implements OnLong
             return;
         }
 
+        // GRTubeYou: bounded, and the reason is named. This is the loop a bug report caught - with
+        // no network the same video was re-read every six seconds for minutes, each pass logging
+        // "Probably no internet connection" immediately followed by "Reloading the video...". The
+        // viewer's screen looked hung and nothing said why.
+        //
+        // Note this shares the budget with onLongBuffering. They are the same loop reached from two
+        // directions - a format read that failed, and a stall the detector noticed - so counting
+        // them separately would let a video be reloaded six times instead of three.
+        String reason;
+
         if (Helpers.containsAny(message, "Unexpected token", "Syntax error", "invalid argument") || // temporal fix
                 Helpers.equalsAny(className, "PoTokenException", "BadWebViewException")) {
+            reason = "decipher failed";
+        } else if (Helpers.containsAny(message, "is not defined")) {
+            reason = "missing definition";
+        } else {
+            reason = "probably no internet connection";
+            Log.e(TAG, "Probably no internet connection");
+        }
+
+        if (!tryRecovery(reason)) {
+            return;
+        }
+
+        if ("decipher failed".equals(reason)) {
             YouTubeServiceManager.instance().switchNextClient();
             mVideoLoaderController.reloadVideo();
-        } else if (Helpers.containsAny(message, "is not defined")) {
+        } else if ("missing definition".equals(reason)) {
             YouTubeServiceManager.instance().invalidateCache();
             mVideoLoaderController.reloadVideo();
         } else {
-            Log.e(TAG, "Probably no internet connection");
             mVideoLoaderController.reloadVideo();
         }
     }

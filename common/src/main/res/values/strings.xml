@@ -230,6 +230,10 @@
     <string name="msg_player_error_subtitle_renderer">Selected SUBTITLE format isn\'t supported.\nTry to select another one by long pressing CC button in the player.\nIf this won\'t help try to reboot the device.</string>
     <string name="msg_player_error_unexpected">Unknown video decoder error</string>
     <string name="player_unexpected_error">Unexpected playback error</string>
+    <!-- GRTubeYou: shown once, when the player has stopped trying to recover. Before this it kept
+         reloading every six seconds with no message at all. Plain wording on purpose: it is what
+         a viewer reads on a screen that looked hung. -->
+    <string name="msg_playback_recovery_failed">Could not load this video. Check the connection and try again.</string>
     <string name="video_aspect">Aspect ratio</string>
     <string name="player_tweaks">Developer options</string>
     <string name="header_uploads">Uploads</string>
