@@ -3,6 +3,7 @@ package com.liskovsoft.smartyoutubetv2.common.app.presenters;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
+import com.liskovsoft.mediaserviceinterfaces.MediaItemService;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.helpers.MessageHelpers;
@@ -18,8 +19,10 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.menu.VideoMe
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.interfaces.VideoGroupPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.views.ChannelView;
 import com.liskovsoft.smartyoutubetv2.common.misc.BrowseProcessorManager;
+import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.sharedutils.rx.RxHelper;
 import com.liskovsoft.smartyoutubetv2.common.utils.LoadingManager;
+import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
 import io.reactivex.Observable;
 import io.reactivex.disposables.Disposable;
 
@@ -35,6 +38,9 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
     private final List<List<MediaGroup>> mPendingGroups = new ArrayList<>();
     private Disposable mUpdateAction;
     private Disposable mScrollAction;
+    /** GRTubeYou: the in-flight subscribe request from the channel hero's button, so a
+     *  second press cancels the first instead of stacking two calls. */
+    private Disposable mSubscribeAction;
     private int mSortIdx;
     private Video mChannel;
 
@@ -163,6 +169,54 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
         }
 
         getViewManager().startView(ChannelView.class);
+    }
+
+    /**
+     * GRTubeYou: the hero's subscribe button was pressed.
+     *
+     * <p>The same service call the long-press menu makes (VideoMenuPresenter.toggleSubscribe), and
+     * for the same reason: one implementation of "subscribe" in the app rather than two.
+     *
+     * <p>The "do not know yet" branch is taken from there too. Until metadata has loaded, an
+     * unsynced channel cannot be told apart from an unsubscribed one, and guessing would flip the
+     * wrong way - so metadata is fetched and the action retried against the real state.
+     *
+     * <p>The hero ROW is built by the fragment, not here: the row type lives in the TV module and
+     * this class is in common, and common cannot see it.
+     */
+    public void onHeroSubscribe(Video channel) {
+        if (channel == null || channel.channelId == null) {
+            return;
+        }
+
+        if (channel.isSynced || channel.isSubscribed || channel.isChannel()
+                || (!getSignInService().isSigned() && channel.channelId != null)) {
+            toggleSubscribe(channel);
+        } else {
+            MessageHelpers.showMessage(getContext(), getContext().getString(R.string.wait_data_loading));
+
+            MediaServiceManager.instance().loadMetadata(channel, metadata -> {
+                channel.sync(metadata);
+                toggleSubscribe(channel);
+            });
+        }
+    }
+
+    private void toggleSubscribe(Video channel) {
+        RxHelper.disposeActions(mSubscribeAction);
+
+        MediaItemService mediaItemService = YouTubeServiceManager.instance().getMediaItemService();
+
+        Observable<Void> observable = channel.isSubscribed ?
+                mediaItemService.unsubscribeObserve(channel.channelId) :
+                mediaItemService.subscribeObserve(channel.channelId);
+
+        mSubscribeAction = RxHelper.execute(observable);
+
+        channel.isSubscribed = !channel.isSubscribed;
+
+        MessageHelpers.showMessage(getContext(), getContext().getString(
+                !channel.isSubscribed ? R.string.unsubscribed_from_channel : R.string.subscribed_to_channel));
     }
 
     public String getChannelId() {

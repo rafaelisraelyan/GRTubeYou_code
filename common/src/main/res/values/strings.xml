@@ -825,4 +825,11 @@
   <string name="extended_playback_settings">Extended playback settings</string>
   <!-- Said when the list cannot be built, which is also when the old code crashed. -->
   <string name="video_quality_unavailable">No video quality options yet. Try again once the video has started.</string>
+
+    <!-- GRTubeYou: short forms for the channel page subscribe button.
+         The existing subscribe_to_channel reads "Subscribe to the channel" / "Подписаться на
+         канал", which is a sentence for a menu row and far too long for a pill. Duplicating the
+         string rather than shortening the old one, because the menu keeps the sentence. -->
+    <string name="channel_hero_subscribe">Subscribe</string>
+    <string name="channel_hero_subscribed">Subscribed</string>
 </resources>

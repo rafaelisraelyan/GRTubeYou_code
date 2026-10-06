@@ -126,4 +126,17 @@
 
     <!-- GRTubeYou: highlight of the focused item in the left sidebar -->
     <color name="sidebar_item_highlight">#33FFFFFF</color>
+
+    <!-- GRTubeYou: the channel hero. Placeholder tones, NOT a new colour scheme.
+         The banner sits between the app background and its surfaces, the ring matches
+         the app background so the avatar reads as separate from the banner behind it,
+         and the subscribe pill is the light pill the brief asks for. Values are close to
+         the ones already in use here - scheme_grey_background is #181818 - so the hero
+         does not look like something bolted on from another design. -->
+    <color name="channel_hero_banner">#1B1D21</color>
+    <color name="channel_hero_avatar_ring">#0A0A0A</color>
+    <color name="channel_hero_subscribe">#F4F4F4</color>
+    <color name="channel_hero_subscribe_text">#111111</color>
+    <color name="channel_hero_subscribed_bg">#2A2D31</color>
+    <color name="channel_hero_subscribed_text">#F4F4F4</color>
 </resources>

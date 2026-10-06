@@ -792,4 +792,8 @@
     <!-- GRTubeYou: кнопка качества видео -->
     <string name="extended_playback_settings">Расширенные настройки воспроизведения</string>
     <string name="video_quality_unavailable">Вариантов качества пока нет. Попробуйте, когда видео запустится.</string>
+
+    <!-- GRTubeYou: короткие формы для кнопки подписки на странице канала. -->
+    <string name="channel_hero_subscribe">Подписаться</string>
+    <string name="channel_hero_subscribed">Вы подписаны</string>
 </resources>

@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  GRTubeYou: the channel hero.
+
+  What it is: the block that appears at the top of EVERY channel page, so that a viewer knows
+  immediately which channel they are on, what it is called, how big it is, and whether they
+  follow it. It is data-driven from whichever channel is open - nothing here names a creator.
+
+  What it is NOT, on purpose: the search bar. That one still lives in its own row above this
+  (channel_header.xml) and is untouched, because it carries voice search and the user asked for
+  it to stay exactly as it is.
+
+  ORDER OF CHILDREN MATTERS. banner, then the identity row (avatar + info + button). The row
+  carries a negative top margin so the avatar rides up over the banner's lower edge, which is
+  what makes the two read as one block instead of two stacked boxes.
+
+  WHAT IS MISSING AND WHY. The reference shows a channel banner, a description and a link row.
+  The browse response is not parsed for a channel header anywhere in this project - measured:
+  c4TabbedHeaderRenderer 0, pageHeaderRenderer 0, banner 0, vanityChannelUrl 0 across the whole
+  browse module - so there is nothing to put in those places yet. The banner is therefore a plain
+  surface, and there is no description or link row. That is a gap in the data, not a choice, and
+  it will be filled when the header is parsed. Views for them are deliberately NOT created empty:
+  a row that is there but blank is worse than a row that is absent.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="@dimen/channel_hero_padding"
+    android:paddingEnd="@dimen/channel_hero_padding"
+    android:paddingBottom="@dimen/channel_hero_gap"
+    android:focusable="false">
+
+    <!-- The banner. A surface, not an image, because no channel banner is available yet.
+         When parsing starts, this view is where the image goes; the height, the radius and the
+         shape of the block around it do not have to change. -->
+    <View
+        android:id="@+id/channel_hero_banner"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/channel_hero_banner_height"
+        android:background="@drawable/channel_hero_banner"
+        android:importantForAccessibility="no"/>
+
+    <!-- The identity row sits ON the banner's lower edge rather than below it.
+         translationY is a negative LITERAL on purpose: a negative dimen resource does not survive
+         packaging (measured: () 16777182.000000dp), while a literal here is read as a float and is
+         used as written. The row is not given a top margin, so nothing is reserved - the row simply
+         moves up, and the avatar it carries crosses the banner's edge. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:translationY="-34dp"
+        android:paddingBottom="34dp">
+
+        <!-- Circular, and clipped in ChannelHeroPresenter the same way the channel pill's avatar
+             is clipped: a fixed box plus an oval outline. minSdk is 21, which is where
+             clipToOutline arrives. -->
+        <ImageView
+            android:id="@+id/channel_hero_avatar"
+            android:layout_width="@dimen/channel_hero_avatar_size"
+            android:layout_height="@dimen/channel_hero_avatar_size"
+            android:scaleType="centerCrop"
+            android:background="@drawable/channel_hero_avatar_frame"
+            android:importantForAccessibility="no"
+            tools:ignore="ContentDescription"
+            xmlns:tools="http://schemas.android.com/tools"/>
+
+        <!-- width 0 + weight 1: the identity block yields so the subscribe button can never be
+             overlapped by a long channel name. The reference has the same three-column grid and
+             the same problem, and solves it the same way. -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginStart="@dimen/channel_hero_gap"
+            android:layout_marginEnd="@dimen/channel_hero_gap">
+
+            <!-- singleLine + ellipsize, and 0dp width inside this column, so a long name ends in
+                 an ellipsis INSIDE the column instead of pushing the button off the screen. -->
+            <TextView
+                android:id="@+id/channel_hero_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:textSize="@dimen/channel_hero_title_size"
+                android:textColor="@color/card_default_text"
+                android:textStyle="bold"/>
+
+            <!-- Secondary line: @handle • subscribers. Parts are joined only when they exist, so
+                 a channel with no subscriber count does not show a stray separator. -->
+            <TextView
+                android:id="@+id/channel_hero_meta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:layout_marginTop="6dp"
+                android:textSize="@dimen/channel_hero_meta_size"
+                android:textColor="@color/white_50"/>
+        </LinearLayout>
+
+        <!-- The one interactive element here. Height is the 48dp focus-target floor, not the
+             reference's proportional 41dp: a TV target below 48dp is genuinely hard to hit. -->
+        <TextView
+            android:id="@+id/channel_hero_subscribe"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/channel_hero_button_height"
+            android:gravity="center"
+            android:paddingStart="@dimen/channel_hero_button_padding"
+            android:paddingEnd="@dimen/channel_hero_button_padding"
+            android:singleLine="true"
+            android:textSize="@dimen/channel_hero_meta_size"
+            android:textStyle="bold"
+            android:background="@drawable/channel_hero_subscribe"
+            android:focusable="true"
+            android:focusableInTouchMode="true"/>
+    </LinearLayout>
+</LinearLayout>

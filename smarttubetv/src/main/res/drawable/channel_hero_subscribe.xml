@@ -1,0 +1,8 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- GRTubeYou: the subscribe button. Focus state is applied in code, not here: a selector
+     cannot express "white pill, dark text when focused" without duplicating the shape. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/channel_hero_subscribe"/>
+    <corners android:radius="999dp"/>
+</shape>

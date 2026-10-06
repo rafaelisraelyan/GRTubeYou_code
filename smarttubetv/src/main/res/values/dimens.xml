@@ -45,6 +45,33 @@
     <dimen name="channel_card_filter_height">40dp</dimen>
     <dimen name="channel_card_filter_gap">14dp</dimen>
 
+    <!-- GRTubeYou: the channel hero - the block at the top of every channel page.
+         Numbers derived from the reference by the same proportion used for the pills above:
+         reference px x 46/68, then checked against a 1080p screen so the hero takes about as much
+         of the height as it does there. Reference: banner 250px, avatar 220px, title 64px,
+         metadata 24px, subscribe 60px.
+         120dp banner = 240px on density 2, which is 22% of a 1080p height against the
+         reference's 23%. The avatar is 100dp = 200px, 18.5% against the reference's 20%.
+         The subscribe button is 48dp rather than the reference's proportional 41dp, because
+         48dp is the TV focus-target floor and a button below it is hard to hit with a remote. -->
+    <dimen name="channel_hero_padding">24dp</dimen>
+    <dimen name="channel_hero_banner_height">120dp</dimen>
+    <dimen name="channel_hero_banner_radius">16dp</dimen>
+    <dimen name="channel_hero_avatar_size">100dp</dimen>
+    <dimen name="channel_hero_avatar_border">4dp</dimen>
+    <!-- The avatar overlaps the banner's lower edge, as in the reference.
+         NOT a negative dimen. One was written here first and measured in the built APK as
+         () 16777182.000000dp instead of -34dp: a dimension resource is stored as an unsigned
+         32-bit value, so a negative one does not survive the round trip through aapt2. The
+         overlap is done with android:translationY in the layout instead, which is a float
+         attribute and takes a negative literal without complaint. -->
+    <dimen name="channel_hero_avatar_overlap">34dp</dimen>
+    <dimen name="channel_hero_gap">14dp</dimen>
+    <dimen name="channel_hero_title_size">34sp</dimen>
+    <dimen name="channel_hero_meta_size">16sp</dimen>
+    <dimen name="channel_hero_button_height">48dp</dimen>
+    <dimen name="channel_hero_button_padding">24dp</dimen>
+
     <dimen name="settings_image_size">70dp</dimen>
     <!-- Old value: 15dp -->
     <dimen name="settings_image_padding">25dp</dimen>

@@ -1,0 +1,7 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- GRTubeYou: placeholder for the channel banner. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/channel_hero_banner"/>
+    <corners android:radius="@dimen/channel_hero_banner_radius"/>
+</shape>

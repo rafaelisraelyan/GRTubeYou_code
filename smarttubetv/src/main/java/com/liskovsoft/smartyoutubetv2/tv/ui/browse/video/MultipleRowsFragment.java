@@ -25,6 +25,8 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.tv.adapter.VideoGroupObjectAdapter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeaderPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeaderPresenter.ChannelHeaderCallback;
+import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeroPresenter;
+import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeroPresenter.ChannelHeroCallback;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ShortsCardPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.VideoCardPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.CustomListRowPresenter;
@@ -37,8 +39,10 @@ import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public abstract class MultipleRowsFragment extends RowsSupportFragment implements VideoSection {
     private static final String TAG = MultipleRowsFragment.class.getSimpleName();
@@ -52,6 +56,15 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
     private ShortsCardPresenter mShortsPresenter;
     private int mSelectedRowIndex = -1;
     private ChannelHeaderCallback mChannelHeaderCallback;
+    /** GRTubeYou: the channel hero row, null on every other screen that uses this fragment. */
+    private ChannelHeroCallback mChannelHeroCallback;
+    /**
+     * GRTubeYou: groups whose explicit row position has already been shifted by the non-content
+     * rows above them. Without this a group that is re-submitted with a position would be pushed
+     * down by the same offset on every update - the row would walk towards the bottom of the screen
+     * each time its contents refreshed.
+     */
+    private final Set<Integer> mPositionCorrected = new HashSet<>();
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -69,6 +82,31 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
 
     protected void addHeader(ChannelHeaderCallback callback) {
         mChannelHeaderCallback = callback;
+        insertHeaderRows();
+    }
+
+    /**
+     * GRTubeYou: put the channel hero above the content rows.
+     *
+     * <p>A row like any other, so the search header above it, the focus order and the scroll
+     * behaviour are all untouched. The hero goes between the search row and the first video group.
+     */
+    protected void addHero(ChannelHeroCallback callback) {
+        mChannelHeroCallback = callback;
+        insertHeaderRows();
+    }
+
+    /**
+     * GRTubeYou: index of the first content row, counting the rows that are not content.
+     *
+     * <p>Everything that positions the fragment has to account for the hero, and forgetting to is
+     * how a row ends up unscrollable or the first video skipped. One method, used everywhere.
+     */
+    protected int getFirstContentIndex() {
+        int index = 0;
+        if (mChannelHeaderCallback != null) index++;
+        if (mChannelHeroCallback != null) index++;
+        return index;
     }
 
     protected abstract VideoGroupPresenter getMainPresenter();
@@ -89,16 +127,70 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
             mVideoGroupAdapters = new HashMap<>();
         }
 
+        ensureAdapter();
+    }
+
+    /**
+     * GRTubeYou: the rows adapter, created once, with every presenter registered.
+     *
+     * <p>Split out of setupAdapter so addHero can put a row in after the adapter already exists.
+     * Before this, addHero could only be called before setupAdapter ran, which is a trap: it
+     * works until something calls setupAdapter later and quietly replaces the adapter.
+     */
+    private void ensureAdapter() {
+        if (mRowsAdapter != null) {
+            return;
+        }
+
+        mRowPresenter = new CustomListRowPresenter();
+        mRowPresenter.enableChildRoundedCorners(getMainUIData().isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS));
+
+        ClassPresenterSelector presenterSelector = new ClassPresenterSelector();
+        presenterSelector.addClassPresenter(ListRow.class, mRowPresenter);
+        presenterSelector.addClassPresenter(ChannelHeaderCallback.class, new ChannelHeaderPresenter());
+        // GRTubeYou: registered unconditionally so the hero can be added at any time, including
+        // after the first content row has loaded.
+        presenterSelector.addClassPresenter(ChannelHeroCallback.class, new ChannelHeroPresenter());
+
+        mRowsAdapter = new ArrayObjectAdapter(presenterSelector);
+        setAdapter(mRowsAdapter);
+    }
+
+    /**
+     * GRTubeYou: put the non-content rows on top, in order: search bar, then hero.
+     *
+     * <p>ONE method for both, because they are added at different times and in a fixed order -
+     * addHero runs before addHeader, so whichever inserted itself at "index 1" would land in the
+     * wrong place depending on call order rather than on what the user sees.
+     *
+     * <p>Existing copies are replaced, never duplicated, and the content rows are not touched:
+     * rebuilding them would reload every video row from the network on each call.
+     */
+    private void insertHeaderRows() {
+        ensureAdapter();
+
         if (mRowsAdapter == null) {
-            mRowPresenter = new CustomListRowPresenter();
-            mRowPresenter.enableChildRoundedCorners(getMainUIData().isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS));
+            return;
+        }
 
-            ClassPresenterSelector presenterSelector = new ClassPresenterSelector();
-            presenterSelector.addClassPresenter(ListRow.class, mRowPresenter);
-            presenterSelector.addClassPresenter(ChannelHeaderCallback.class, new ChannelHeaderPresenter());
+        removeHeaderRow(ChannelHeaderCallback.class);
+        removeHeaderRow(ChannelHeroCallback.class);
 
-            mRowsAdapter = new ArrayObjectAdapter(presenterSelector);
-            setAdapter(mRowsAdapter);
+        if (mChannelHeaderCallback != null) {
+            mRowsAdapter.add(0, mChannelHeaderCallback);
+        }
+
+        if (mChannelHeroCallback != null) {
+            mRowsAdapter.add(mChannelHeaderCallback != null ? 1 : 0, mChannelHeroCallback);
+        }
+    }
+
+    /** GRTubeYou: drop every copy of one kind of non-content row, by type rather than by index. */
+    private void removeHeaderRow(Class<?> type) {
+        for (int i = mRowsAdapter.size() - 1; i >= 0; i--) {
+            if (type.isInstance(mRowsAdapter.get(i))) {
+                mRowsAdapter.remove(mRowsAdapter.get(i));
+            }
         }
     }
 
@@ -113,9 +205,10 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
     public void clear() {
         if (mRowsAdapter != null) {
             mRowsAdapter.clear();
-            if (mChannelHeaderCallback != null) {
-                mRowsAdapter.add(mChannelHeaderCallback);
-            }
+            // GRTubeYou: both non-content rows come back. Without this a cleared channel page would
+            // show no channel at all - no name, no avatar, no subscribe button - until the next video
+            // group arrived.
+            insertHeaderRows();
         }
 
         if (mVideoGroupAdapters != null) {
@@ -123,7 +216,7 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
         }
 
         // Reset the position (bug appeared after fragment been reused)
-        setPosition(mChannelHeaderCallback != null ? 1 : 0);
+        setPosition(getFirstContentIndex());
     }
 
     private void removeByIndex(int idx) {
@@ -214,9 +307,24 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
             return;
         }
 
-        // Correct position depending on the search bar presence
-        if (group.getPosition() != -1 && mChannelHeaderCallback != null) {
-            group.setPosition(group.getPosition() + 1);
+        // Correct position depending on the non-content rows above the videos.
+        //
+        // GRTubeYou: this used to add ONE when the search bar was present, and it added nothing
+        // when it was not - which is why the search bar had to be optional and why the arithmetic
+        // could not survive a second row above the content. The hero is exactly that second row,
+        // so the offset is now the number of rows that are not content, from one method.
+        //
+        // It is applied only to a position the caller set (not -1, meaning "append"), and only
+        // once: if a group is re-submitted with the same explicit position, the same +2 would
+        // otherwise be applied twice and the row would drift further down on every update.
+        if (group.getPosition() != -1 && !mPositionCorrected.contains(group.getId())) {
+            int offset = getFirstContentIndex();
+
+            if (offset > 0) {
+                group.setPosition(group.getPosition() + offset);
+            }
+
+            mPositionCorrected.add(group.getId());
         }
 
         int action = group.getAction();
