@@ -3,6 +3,8 @@ package com.liskovsoft.smartyoutubetv2.tv.presenter;
 import android.view.View;
 import android.view.ViewGroup;
 
+import androidx.leanback.widget.ListRow;
+import androidx.leanback.widget.ObjectAdapter;
 import androidx.leanback.widget.Presenter;
 import androidx.leanback.widget.RowPresenter;
 import androidx.leanback.widget.VerticalGridPresenter;
@@ -59,7 +61,25 @@ public class VerticalGridRowPresenter extends RowPresenter {
     protected void onBindRowViewHolder(ViewHolder viewHolder, Object item) {
         Presenter.ViewHolder gridHolder = mGridHolders.get(viewHolder.view);
 
-        if (gridHolder != null) {
+        if (gridHolder == null) {
+            return;
+        }
+
+        // The row's ADAPTER, not the row.
+        //
+        // VerticalGridPresenter.onBindViewHolder does two unchecked casts, and the first one hid the
+        // second:
+        //     ViewHolder vh = (ViewHolder) viewHolder;          <- bridged with the map above
+        //     vh.mItemBridgeAdapter.setAdapter((ObjectAdapter) item);   <- this one
+        // It wants an adapter, and what a rows fragment hands a row presenter is a ListRow. Passing
+        // the ListRow through is a ClassCastException on the first content row - which is exactly
+        // what happened on the emulator, and what the crash fix for the channel page did not cover
+        // because it never reached this code until the ordering bug was out of the way.
+        if (item instanceof ListRow) {
+            mGridPresenter.onBindViewHolder(gridHolder, ((ListRow) item).getAdapter());
+        } else if (item instanceof ObjectAdapter) {
+            // Not expected from a rows fragment, but the grid's own contract is an ObjectAdapter and
+            // anything else is a cast waiting to happen.
             mGridPresenter.onBindViewHolder(gridHolder, item);
         }
     }
