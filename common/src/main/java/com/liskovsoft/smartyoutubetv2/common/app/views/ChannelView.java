@@ -7,4 +7,14 @@ public interface ChannelView {
     void setPosition(int index);
     void showProgressBar(boolean show);
     void clear();
+    /**
+     * GRTubeYou: the channel's sorting options have arrived or changed, so the sort row can be
+     * built or rebuilt.
+     *
+     * <p>A separate call rather than another {@link #update} because the options are not video
+     * content: pushing them through update would make them a row of videos. And not a field the
+     * view polls either, because the options arrive after the view is already on screen and
+     * nothing else would move the row into place.
+     */
+    void onSortingOptionsChanged();
 }

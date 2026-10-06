@@ -14,6 +14,10 @@ import com.liskovsoft.smartyoutubetv2.common.misc.CrashRestorer;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeaderPresenter.ChannelHeaderCallback;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeroPresenter.ChannelHeroCallback;
+import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelSortPresenter.ChannelSortCallback;
+import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
+
+import java.util.List;
 import com.liskovsoft.smartyoutubetv2.tv.ui.browse.video.MultipleRowsFragment;
 import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.misc.ProgressBarManager;
 import com.liskovsoft.googlecommon.common.helpers.YouTubeHelper;
@@ -145,6 +149,40 @@ public class ChannelFragment extends MultipleRowsFragment implements ChannelView
         return hero;
     }
 
+    /**
+     * GRTubeYou: build the sort row, or nothing at all when the open tab has no options.
+     *
+     * <p>Returns null rather than an empty row on purpose: an empty row would sit between the hero
+     * and the videos as a band of dead space, and the option list is empty both while the request is
+     * in flight and for good on a tab that has none. A tab that has no sort options should show no
+     * sort row, not a blank one.
+     */
+    @Nullable
+    private ChannelSortCallback createSortRow() {
+        List<MediaGroup> options = mChannelPresenter.getSortOptions();
+
+        if (options == null || options.isEmpty()) {
+            return null;
+        }
+
+        ChannelSortCallback sort = new ChannelSortCallback();
+        sort.options = options;
+        sort.selectedIndex = mChannelPresenter.getSortIndex();
+        sort.onSortSelected = this::onSortSelected;
+        return sort;
+    }
+
+    /**
+     * GRTubeYou: a sort pill was pressed.
+     *
+     * <p>The presenter does the work and then the row is rebuilt, so the chosen pill lights up at
+     * once instead of waiting for whatever refresh might eventually notice.
+     */
+    private void onSortSelected(MediaGroup option) {
+        mChannelPresenter.onSortSelected(option);
+        addSortRow(createSortRow());
+    }
+
     @Override
     public void onResume() {
         super.onResume();
@@ -163,5 +201,17 @@ public class ChannelFragment extends MultipleRowsFragment implements ChannelView
         } else {
             mProgressBarManager.hide();
         }
+    }
+
+    /**
+     * GRTubeYou: the sorting options arrived.
+     *
+     * <p>Adds the row, or leaves the page as it is when there are none. A channel tab with no sort
+     * options gets no row at all - not an empty one, which would be a band of dead space between
+     * the hero and the videos and one more thing for the remote to travel through for nothing.
+     */
+    @Override
+    public void onSortingOptionsChanged() {
+        addSortRow(createSortRow());
     }
 }

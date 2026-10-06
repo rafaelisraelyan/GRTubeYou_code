@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  GRTubeYou: one sort pill. Inflated once per option by ChannelSortPresenter.
+
+  Its background is NOT set here. The pill has three looks - selected, unselected, focused - that
+  share one shape and one radius, so ChannelSortPresenter builds all three from a single drawable.
+  A selector would have to repeat the shape for each state, and the focused state in particular
+  would either be ambiguous or need its own shape file for what is only a colour change.
+
+  paddingStart/End give the pill its horizontal shape; the text is what the user reads, and a
+  narrower pill on a 10-foot screen is a pill they will miss.
+-->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/channel_sort_pill"
+    android:layout_width="wrap_content"
+    android:layout_height="@dimen/channel_card_filter_height"
+    android:gravity="center"
+    android:paddingStart="@dimen/channel_hero_button_padding"
+    android:paddingEnd="@dimen/channel_hero_button_padding"
+    android:layout_marginEnd="@dimen/channel_card_filter_gap"
+    android:singleLine="true"
+    android:textSize="@dimen/channel_hero_meta_size"
+    android:textStyle="bold"
+    android:focusable="true"
+    android:focusableInTouchMode="true"/>

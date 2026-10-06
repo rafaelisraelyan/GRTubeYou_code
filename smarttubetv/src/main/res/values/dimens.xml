@@ -188,4 +188,11 @@
     <dimen name="tooltip_vertical_padding_mod">6.5dp</dimen>
     <dimen name="tooltip_y_offset_non_touch_mod">0dp</dimen>
     <dimen name="tooltip_y_offset_touch_mod">16dp</dimen>
+
+    <!-- GRTubeYou: sort pill corner radius. Exactly half the pill height
+         (channel_card_filter_height, 40dp), so the radius closes the shape into a capsule
+         instead of leaving it a rounded rectangle. A radius resource rather than a
+         literal because the presenter needs it as a float for the drawable, and a
+         literal there could silently stop matching the height in the layout. -->
+    <dimen name="channel_sort_corner_radius">20dp</dimen>
 </resources>

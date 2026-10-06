@@ -27,6 +27,8 @@ import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeaderPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeaderPresenter.ChannelHeaderCallback;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeroPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeroPresenter.ChannelHeroCallback;
+import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelSortPresenter;
+import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelSortPresenter.ChannelSortCallback;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ShortsCardPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.VideoCardPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.CustomListRowPresenter;
@@ -58,6 +60,8 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
     private ChannelHeaderCallback mChannelHeaderCallback;
     /** GRTubeYou: the channel hero row, null on every other screen that uses this fragment. */
     private ChannelHeroCallback mChannelHeroCallback;
+    /** GRTubeYou: the sort pills row, null when the open tab has no sort options. */
+    private ChannelSortCallback mChannelSortCallback;
     /**
      * GRTubeYou: groups whose explicit row position has already been shifted by the non-content
      * rows above them. Without this a group that is re-submitted with a position would be pushed
@@ -97,6 +101,19 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
     }
 
     /**
+     * GRTubeYou: put the sort row under the hero.
+     *
+     * <p>The sort options themselves come from the channel's Videos tab and are built into the
+     * callback, so this row appears only on the tab that actually has them. That is why it is a
+     * row and not a menu: on a television a menu means open, choose, dismiss, and the option the
+     * user wants is usually the first one they looked for.
+     */
+    protected void addSortRow(ChannelSortCallback callback) {
+        mChannelSortCallback = callback;
+        insertHeaderRows();
+    }
+
+    /**
      * GRTubeYou: index of the first content row, counting the rows that are not content.
      *
      * <p>Everything that positions the fragment has to account for the hero, and forgetting to is
@@ -106,6 +123,7 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
         int index = 0;
         if (mChannelHeaderCallback != null) index++;
         if (mChannelHeroCallback != null) index++;
+        if (mChannelSortCallback != null) index++;
         return index;
     }
 
@@ -151,6 +169,9 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
         // GRTubeYou: registered unconditionally so the hero can be added at any time, including
         // after the first content row has loaded.
         presenterSelector.addClassPresenter(ChannelHeroCallback.class, new ChannelHeroPresenter());
+        // GRTubeYou: same reasoning - registered unconditionally so the sort row can arrive after
+        // the first content row has already loaded, which is when the options turn up.
+        presenterSelector.addClassPresenter(ChannelSortCallback.class, new ChannelSortPresenter());
 
         mRowsAdapter = new ArrayObjectAdapter(presenterSelector);
         setAdapter(mRowsAdapter);
@@ -175,13 +196,23 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
 
         removeHeaderRow(ChannelHeaderCallback.class);
         removeHeaderRow(ChannelHeroCallback.class);
+        removeHeaderRow(ChannelSortCallback.class);
+
+        // One counter, not a hardcoded index per row. With three non-content rows the "insert at
+        // index 1 if the header exists" arithmetic was three chances to be wrong, and the order
+        // below is the order the user sees, not the order the methods happened to be called in.
+        int index = 0;
 
         if (mChannelHeaderCallback != null) {
-            mRowsAdapter.add(0, mChannelHeaderCallback);
+            mRowsAdapter.add(index++, mChannelHeaderCallback);
         }
 
         if (mChannelHeroCallback != null) {
-            mRowsAdapter.add(mChannelHeaderCallback != null ? 1 : 0, mChannelHeroCallback);
+            mRowsAdapter.add(index++, mChannelHeroCallback);
+        }
+
+        if (mChannelSortCallback != null) {
+            mRowsAdapter.add(index, mChannelSortCallback);
         }
     }
 

@@ -6,6 +6,7 @@ import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.mediaserviceinterfaces.MediaItemService;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
 import com.liskovsoft.sharedutils.helpers.Helpers;
+import android.text.TextUtils;
 import com.liskovsoft.sharedutils.helpers.MessageHelpers;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.smartyoutubetv2.common.R;
@@ -42,6 +43,14 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
      *  second press cancels the first instead of stacking two calls. */
     private Disposable mSubscribeAction;
     private int mSortIdx;
+    /**
+     * GRTubeYou: the sorting options of the open channel's Videos tab, for the pills on the page.
+     * Empty until they arrive, and empty for good on a tab that has none - in which case the pills
+     * are not shown at all rather than shown empty.
+     */
+    private final List<MediaGroup> mSortOptions = new ArrayList<>();
+    /** GRTubeYou: the in-flight request for those options, so a second channel cancels the first. */
+    private Disposable mSortingAction;
     private Video mChannel;
 
     private interface OnChannelId {
@@ -74,6 +83,10 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
         if (mChannelId != null) {
             getView().clear();
             updateRows(obtainChannelObservable(mChannelId));
+            // GRTubeYou: the sort pills. Loaded together with the rows rather than on the first
+            // click, because on a television a row that fills in after the page appears is a row
+            // the user has already scrolled past - and it costs the same request either way.
+            loadSortingOptions();
         } else if (!mPendingGroups.isEmpty()) {
             getView().clear();
             for (List<MediaGroup> group : mPendingGroups) {
@@ -236,7 +249,7 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
     }
 
     private void disposeActions() {
-        RxHelper.disposeActions(mUpdateAction, mScrollAction);
+        RxHelper.disposeActions(mUpdateAction, mScrollAction, mSortingAction, mSubscribeAction);
         getServiceManager().disposeActions();
         mSortIdx = 0;
         mBrowseProcessor.dispose();
@@ -418,20 +431,7 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
                         final int tempIdx = idx;
                         options.add(UiOptionItem.from(group.getTitle(), item -> {
                             //dialogPresenter.closeDialog();
-                            Observable<MediaGroup> continuation = getContentService().continueGroupObserve(group);
-                            Disposable result2 = continuation.subscribe(mediaGroup -> {
-                                if (getView() == null) {
-                                    return;
-                                }
-
-                                VideoGroup replace = VideoGroup.from(mediaGroup);
-                                replace.setId(144);
-                                replace.setPosition(0);
-                                replace.setAction(VideoGroup.ACTION_REPLACE);
-                                getView().update(replace);
-                                //getView().setPosition(1);
-                                mSortIdx = tempIdx;
-                            });
+                            applySorting(tempIdx, group);
                         }, mSortIdx == idx));
                         idx++;
                     }
@@ -440,6 +440,111 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
                 },
                 error -> Log.e(TAG, "onSearchSettingsClicked error: %s", error.getMessage())
         );
+    }
+
+    /**
+     * GRTubeYou: follow the continuation that came with a sorting option and swap the channel's
+     * videos for the sorted ones.
+     *
+     * <p>One implementation, called from BOTH the long-press menu and the sort pills on the page.
+     * They are the same action - "show this channel's videos in this order" - and having them as
+     * two implementations would mean the row and the menu could disagree about what a click does.
+     *
+     * <p>The id 144 and position 0 are NOT arbitrary and NOT a guess: they are what the menu has
+     * always used, copied exactly so that choosing "Popular" from either place produces an identical
+     * screen. A different id would removeById a row that does not exist and leave the unsorted videos
+     * underneath the sorted ones.
+     */
+    /**
+     * GRTubeYou: fetch the sorting options once, so the page can show them straight away.
+     *
+     * <p>A failure here is swallowed on purpose and leaves the list empty. Sorting is a convenience,
+     * not the page: if this request fails the user should still get their videos, exactly as they
+     * did before this row existed. Logging it is enough - there is nothing to retry into, because
+     * the only retry the user can trigger is a press on a pill, and there are no pills without this.
+     */
+    private void loadSortingOptions() {
+        if (mChannelId == null) {
+            return;
+        }
+
+        String channelId = mChannelId;
+        RxHelper.disposeActions(mSortingAction);
+        mSortingAction = getContentService().getChannelSortingOptionsObserve(channelId).subscribe(
+                items -> {
+                    // The view may have moved to another channel while the request was in flight.
+                    // Applying options fetched for the previous channel would sort the wrong videos,
+                    // so they are dropped rather than shown.
+                    if (!TextUtils.equals(channelId, getChannelId())) {
+                        return;
+                    }
+
+                    mSortOptions.clear();
+
+                    if (items != null) {
+                        for (MediaGroup item : items) {
+                            if (item != null) {
+                                mSortOptions.add(item);
+                            }
+                        }
+                    }
+
+                    mSortIdx = -1;
+
+                    if (getView() != null) {
+                        getView().onSortingOptionsChanged();
+                    }
+                },
+                error -> Log.e(TAG, "loadSortingOptions error: %s", error.getMessage())
+        );
+    }
+
+    /** GRTubeYou: the options for the sort row, empty when the open tab has none. */
+    public List<MediaGroup> getSortOptions() {
+        return mSortOptions;
+    }
+
+    /** GRTubeYou: which option is active, -1 when none has been chosen yet. */
+    public int getSortIndex() {
+        return mSortIdx;
+    }
+
+    /**
+     * GRTubeYou: a sort pill was pressed.
+     *
+     * <p>Thin on purpose: it looks the option up in the list it came from, so the row cannot pass a
+     * group that was never one of the offered options, and then does exactly what the menu does.
+     */
+    public void onSortSelected(MediaGroup option) {
+        if (option == null) {
+            return;
+        }
+
+        int index = mSortOptions.indexOf(option);
+
+        applySorting(index, option);
+    }
+
+    private void applySorting(int index, MediaGroup group) {
+        if (group == null) {
+            return;
+        }
+
+        Observable<MediaGroup> continuation = getContentService().continueGroupObserve(group);
+
+        Disposable result = continuation.subscribe(mediaGroup -> {
+            if (getView() == null) {
+                return;
+            }
+
+            VideoGroup replace = VideoGroup.from(mediaGroup);
+            replace.setId(144);
+            replace.setPosition(0);
+            replace.setAction(VideoGroup.ACTION_REPLACE);
+            getView().update(replace);
+            //getView().setPosition(1);
+            mSortIdx = index;
+        });
     }
 
     public boolean onSearchSubmit(String query) {

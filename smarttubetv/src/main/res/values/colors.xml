@@ -139,4 +139,12 @@
     <color name="channel_hero_subscribe_text">#111111</color>
     <color name="channel_hero_subscribed_bg">#2A2D31</color>
     <color name="channel_hero_subscribed_text">#F4F4F4</color>
+
+    <!-- GRTubeYou: the sort pills. Deliberately the same two tones as the channel hero
+         subscribe pill - #F4F4F4 light, #2A2D31 surface - so the block at the top of the page
+         reads as one design rather than as three things bolted together. -->
+    <color name="channel_sort_selected_bg">#F4F4F4</color>
+    <color name="channel_sort_selected_text">#111111</color>
+    <color name="channel_sort_unselected_bg">#2A2D31</color>
+    <color name="channel_sort_unselected_text">#F4F4F4</color>
 </resources>
