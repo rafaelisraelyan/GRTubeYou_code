@@ -42,10 +42,6 @@ public class ChannelFragment extends MultipleRowsFragment implements ChannelView
 
         mCrashRestorer = new CrashRestorer(getContext(), savedInstanceState);
         mIsFragmentCreated = true;
-        // GRTubeYou: the content rows become vertical grids. Asked for here, before the adapter
-        // exists, because the presenter selector is built once and a later request would have no
-        // effect. VideoRowsFragment shares this base class and is left with its rows.
-        useVerticalGridRows(R.dimen.channel_grid_card_width);
         mChannelPresenter = ChannelPresenter.instance(getContext());
         mChannelPresenter.setView(this);
 
@@ -124,6 +120,23 @@ public class ChannelFragment extends MultipleRowsFragment implements ChannelView
 
     public void onFinish() {
         mChannelPresenter.onFinish();
+    }
+
+    /**
+     * GRTubeYou: the channel page shows its content as grids, not horizontal strips.
+     *
+     * <p>AN OVERRIDE AND NOT A CALL, and that is the whole fix for a crash on every channel open.
+     * This began as useVerticalGridRows(int), invoked from onCreate with a check that it must
+     * happen before the adapter exists. super.onCreate() is what builds the adapter, so the check
+     * threw IllegalStateException on the normal path and the app died the moment a channel was
+     * pressed. The check was meant to make a programming mistake loud; it made correct code fatal.
+     *
+     * <p>Declaring the layout by override removes the timing question entirely - the base class
+     * reads this while building the adapter, so there is no such moment as too early or too late.
+     */
+    @Override
+    protected int getContentCardWidthResId() {
+        return R.dimen.channel_grid_card_width;
     }
 
     /**

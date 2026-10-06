@@ -68,11 +68,11 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
     /** GRTubeYou: the sort options, null when the open tab has none. */
     private ChannelPillsCallback mChannelSortCallback;
     /**
-     * GRTubeYou: card width to divide the screen by when the content rows are grids, or 0 for
-     * horizontal strips. 0 is the default so every screen keeps the layout it had until it asks
-     * for this by name.
+     * GRTubeYou: the value getContentCardWidthResId() returns for «no grid». A named constant
+     * rather than a literal 0 at the return site, so the two places that mean «no grid» cannot
+     * drift apart - they are compared against each other.
      */
-    private int mGridCardWidthResId;
+    private static final int NO_GRID_CARD_WIDTH = 0;
     /**
      * GRTubeYou: groups whose explicit row position has already been shifted by the non-content
      * rows above them. Without this a group that is re-submitted with a position would be pushed
@@ -174,31 +174,28 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
     }
 
     /**
-     * GRTubeYou: the rows adapter, created once, with every presenter registered.
-     *
-     * <p>Split out of setupAdapter so addHero can put a row in after the adapter already exists.
-     * Before this, addHero could only be called before setupAdapter ran, which is a trap: it
-     * works until something calls setupAdapter later and quietly replaces the adapter.
-     */
     /**
-     * GRTubeYou: show the content rows as vertical grids rather than horizontal strips.
+     * GRTubeYou: the card width the content rows are divided by, or 0 for horizontal strips.
      *
      * <p>Opt-in, and off by default, because two screens share this fragment and only one of them
      * wants it. VideoRowsFragment is a plain list of rows and switching it to grids would change
      * navigation on a screen nobody asked to have changed.
      *
-     * <p>Must be called BEFORE the adapter exists - after that, the presenter selector has already
-     * been built and registering a second presenter for ListRow would have no effect. The channel
-     * page calls it from onCreate, which is before setupAdapter runs.
+     * <p>AN OVERRIDE AND NOT A CALL, because a call could be made too late and there was no way to
+     * recover. This started as useVerticalGridRows(int) with a check that threw if the adapter
+     * already existed, and that check killed the app on the normal path: super.onCreate() builds the
+     * adapter, and the call was made after it - see ChannelFragment.onCreate. It was meant to fail
+     * loudly on a programming mistake and instead failed loudly on correct code, which is worse.
      *
-     * @param cardWidthResId the width to divide the screen by, which decides the column count
+     * <p>It could not simply be re-registered either: the Leanback bundled here has no
+     * ClassPresenterSelector.setPresenter, so a presenter registered after the adapter was built
+     * would be silently ignored. The choice is therefore fixed at adapter construction by
+     * construction, and declaring it by override means it cannot be made at the wrong time.
+     *
+     * @return a dimen resource id, or 0 for horizontal rows
      */
-    protected void useVerticalGridRows(int cardWidthResId) {
-        if (mRowsAdapter != null) {
-            throw new IllegalStateException("useVerticalGridRows must be called before the adapter is set up");
-        }
-
-        mGridCardWidthResId = cardWidthResId;
+    protected int getContentCardWidthResId() {
+        return NO_GRID_CARD_WIDTH;
     }
 
     private void ensureAdapter() {
@@ -208,7 +205,13 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
 
         ClassPresenterSelector presenterSelector = new ClassPresenterSelector();
 
-        if (mGridCardWidthResId > 0) {
+        // GRTubeYou: a subclass that wants grids says so by overriding getContentCardWidthResId(),
+        // which is read here - while the adapter is being built - so there is no call that can
+        // arrive too late. Re-registration is not an option: this Leanback has no
+        // ClassPresenterSelector.setPresenter, so a presenter added later would be ignored.
+        int gridCardWidthResId = getContentCardWidthResId();
+
+        if (gridCardWidthResId > 0) {
             // GRTubeYou: the grid. Built here rather than in the subclass because the column count
             // needs this fragment's context and the user's grid scale setting, and both are only
             // available once the fragment exists.
@@ -217,7 +220,7 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
             float cardScale = MainUIData.instance(requireContext()).getVideoGridScale();
 
             gridPresenter.setNumberOfColumns(Math.max(
-                    GridFragmentHelper.getMaxColsNum(requireContext(), mGridCardWidthResId, cardScale), 1));
+                    GridFragmentHelper.getMaxColsNum(requireContext(), gridCardWidthResId, cardScale), 1));
             gridPresenter.enableChildRoundedCorners(
                     getMainUIData().isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS));
 
