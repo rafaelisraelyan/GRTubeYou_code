@@ -14,9 +14,36 @@
     <dimen name="tiny_card_width">150dp</dimen>
     <dimen name="tiny_card_height">25dp</dimen>
 
-    <dimen name="channel_card_width">200dp</dimen>
-    <dimen name="channel_card_height">30dp</dimen>
+    <!-- GRTubeYou: the channel column in the Channels section.
+         Was 200dp x 30dp, which read as a row of small tags rather than as navigation:
+         the row had no internal spacing, the avatar had no size of its own (it took whatever
+         the downloaded image happened to be), and the pill was drawn twice - once on the
+         container and once on the title - so it looked like two pieces instead of one.
+
+         These are the reference proportions (68/52/26/18/22/10 out of a 68px row, a 390px
+         column) applied to this app's units. Taking the reference numbers as dp was rejected:
+         a 390dp column is 780px of 1920, forty percent of the screen, and the video grid on
+         the right would visibly shrink - which the brief explicitly forbids. Proportions kept,
+         absolute size raised to roughly one and a half times what it was.
+
+         Everything here is in one place on purpose: the numbers are the whole change, and
+         they are all adjustable from this file without touching code again. -->
+    <dimen name="channel_card_width">240dp</dimen>
+    <dimen name="channel_card_height">46dp</dimen>
     <dimen name="channel_card_text_width">140dp</dimen>
+    <dimen name="channel_card_avatar_size">36dp</dimen>
+    <dimen name="channel_card_text_size">18sp</dimen>
+    <!-- Gap between rows. The reference has 10px on a 68px row; 8dp on 46dp is the same air. -->
+    <dimen name="channel_card_row_gap">8dp</dimen>
+    <!-- Inside the pill: 10dp before the avatar, 12dp to the name, 18dp after it. -->
+    <dimen name="channel_card_padding_start">10dp</dimen>
+    <dimen name="channel_card_padding_end">18dp</dimen>
+    <dimen name="channel_card_avatar_text_gap">12dp</dimen>
+    <!-- The filter field above the column gets its own height so that raising the row height
+         does not turn it into a tall search bar. The brief asks to keep it as it is, only
+         aligned to the new column width. -->
+    <dimen name="channel_card_filter_height">40dp</dimen>
+    <dimen name="channel_card_filter_gap">14dp</dimen>
 
     <dimen name="settings_image_size">70dp</dimen>
     <!-- Old value: 15dp -->

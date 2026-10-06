@@ -2,12 +2,15 @@ package com.liskovsoft.smartyoutubetv2.tv.presenter;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Outline;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build.VERSION;
 import android.util.Pair;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.widget.ImageView;
 import android.widget.TextView;
 import androidx.annotation.Nullable;
@@ -55,14 +58,22 @@ public class ChannelCardPresenter extends LongClickPresenter {
 
         @SuppressLint("InflateParams")
         View container = LayoutInflater.from(context).inflate(R.layout.channel_card, null);
-        container.setBackgroundColor(mDefaultBackgroundColor);
-        //if (VERSION.SDK_INT >= 23 && MainUIData.instance(context).isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS)) {
-        //    container.setForeground(ContextCompat.getDrawable(context, R.drawable.lb_card_outline));
-        //}
+
+        // GRTubeYou: the pill is ONE view. The background used to be set twice - once on the
+        // container and once on the title - so a row was drawn as the avatar on one piece and
+        // the name on another, with no space between them and no rounded shape around the pair.
+        // That is why the column read as a row of small tags: it was not one element, it was two
+        // with nothing joining them.
+        //
+        // The container stays transparent on purpose: it carries the focus, and the gap between
+        // rows is a margin on it, so painting it would make the pill 8dp taller than the row.
+        View pill = container.findViewById(R.id.channel_card_wrapper);
+        applyPillBackground(pill, mDefaultBackgroundColor);
 
         TextView textView = container.findViewById(R.id.channel_title);
-        textView.setBackgroundColor(mDefaultBackgroundColor);
         textView.setTextColor(mDefaultTextColor);
+
+        makeAvatarRound(container.findViewById(R.id.channel_image));
 
         boolean autoScrollEnabled = isCardTextAutoScrollEnabled(context);
         if (autoScrollEnabled) {
@@ -73,8 +84,8 @@ public class ChannelCardPresenter extends LongClickPresenter {
             int backgroundColor = hasFocus ? mSelectedBackgroundColor :
                     textView.getTag(R.id.channel_new_content) != null ? mNewContentBackgroundColor : mDefaultBackgroundColor;
             int textColor = hasFocus ? mSelectedTextColor : mDefaultTextColor;
-            
-            textView.setBackgroundColor(backgroundColor);
+
+            applyPillBackground(pill, backgroundColor);
             textView.setTextColor(textColor);
 
             if (!autoScrollEnabled) {
@@ -91,6 +102,48 @@ public class ChannelCardPresenter extends LongClickPresenter {
         return new ViewHolder(container);
     }
 
+    /**
+     * GRTubeYou: a fully rounded pill, corner radius equal to half the height.
+     *
+     * <p>Built in code rather than as a drawable resource with three colour variants, because the
+     * three states are three colours of one shape and duplicating the shape three times in XML
+     * would put the radius in three places that have to agree.
+     *
+     * <p>The colours are the ones the app already used - {@code cardDefaultBackground} for a
+     * normal row, {@code R.color.dark_red} for a row with new content, and
+     * {@code cardSelectedBackground} for focus. The scheme is not touched: red still means new
+     * content and not "selected", which is what it meant before.
+     */
+    private void applyPillBackground(View pill, int color) {
+        GradientDrawable drawable = new GradientDrawable();
+        // 999dp is the reference's own "as round as it gets" value. GradientDrawable clamps the
+        // radius to half the shorter side, so the result is a true capsule whatever the row
+        // height turns out to be - no need to keep the two in step by hand.
+        drawable.setCornerRadius(pill.getResources().getDisplayMetrics().density * 999);
+        drawable.setColor(color);
+        pill.setBackground(drawable);
+    }
+
+    /**
+     * GRTubeYou: clip the avatar to a circle.
+     *
+     * <p>The avatar used to be {@code wrap_content} + {@code fitCenter}, so it was exactly as big
+     * as the downloaded image and different for every channel. A fixed box plus an oval outline
+     * makes them all the same size and round, which is what makes the row read as one element.
+     *
+     * <p>{@code clipToOutline} needs API 21 and the app's minSdk is 21, so there is no guard here
+     * on purpose - a guard would be a version check for a condition the app cannot run under.
+     */
+    private void makeAvatarRound(ImageView imageView) {
+        imageView.setClipToOutline(true);
+        imageView.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, Outline outline) {
+                outline.setOval(0, 0, view.getWidth(), view.getHeight());
+            }
+        });
+    }
+
     @Override
     public void onBindViewHolder(ViewHolder viewHolder, Object item) {
         super.onBindViewHolder(viewHolder, item);
@@ -98,13 +151,17 @@ public class ChannelCardPresenter extends LongClickPresenter {
         Context context = viewHolder.view.getContext();
         Video video = (Video) item;
 
-        ViewUtil.setDimensions(viewHolder.view.findViewById(R.id.channel_card_wrapper), mWidth, -1); // don't do auto height
+        View pill = viewHolder.view.findViewById(R.id.channel_card_wrapper);
+        ViewUtil.setDimensions(pill, mWidth, -1); // don't do auto height
 
         TextView textView = viewHolder.view.findViewById(R.id.channel_title);
         textView.setText(video.getTitle());
 
         // We should setup props each time because object may be reused by the underlying RecyclerView
-        textView.setBackgroundColor(video.hasNewContent ? mNewContentBackgroundColor : mDefaultBackgroundColor);
+        //
+        // GRTubeYou: the colour goes on the pill now, not on the title. It used to be set on both
+        // this view and the text, which is what split a row into two visible pieces.
+        applyPillBackground(pill, video.hasNewContent ? mNewContentBackgroundColor : mDefaultBackgroundColor);
         textView.setTag(R.id.channel_new_content, video.hasNewContent ? true : null);
 
 

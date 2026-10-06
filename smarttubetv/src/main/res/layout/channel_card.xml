@@ -1,33 +1,63 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- NOTE: You can't set layout dimension for Presenter's container -->
+<!--
+  GRTubeYou: one pill for the whole channel row.
+
+  The layout used to be a FrameLayout with the background on it AND the title with its own
+  background, so the row was drawn as two pieces - the avatar on one, the text on the other.
+  Nothing connected them and there was no space between the avatar and the name.
+
+  Now the pill is a single View: channel_card_wrapper. The container above it stays transparent
+  and keeps the focus handling that Leanback expects, and the vertical gap between rows is a
+  margin on the container so that it is not painted as part of the pill.
+
+  The card width and height are NOT set here. The publisher computes them at runtime
+  (GridFragmentHelper.getCardDimensPx) so the row can be scaled with the rest of the grid, and
+  the fixed values here would override that. Only the avatar and the paddings are fixed.
+-->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
              xmlns:tools="http://schemas.android.com/tools"
              android:focusableInTouchMode="true"
              android:focusable="true"
              android:layout_width="wrap_content"
-             android:layout_height="wrap_content">
+             android:layout_height="wrap_content"
+             android:layout_marginBottom="@dimen/channel_card_row_gap">
+
     <LinearLayout
-                  android:id="@+id/channel_card_wrapper"
-                  android:orientation="horizontal"
-                  android:layout_width="@dimen/channel_card_width"
-                  android:layout_height="wrap_content">
+        android:id="@+id/channel_card_wrapper"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_width="@dimen/channel_card_width"
+        android:layout_height="@dimen/channel_card_height"
+        android:paddingStart="@dimen/channel_card_padding_start"
+        android:paddingEnd="@dimen/channel_card_padding_end">
+
+        <!-- The avatar has a size of its own now.
+             It used to be wrap_content + fitCenter, which meant the row's avatar was whatever
+             dimension the downloaded image happened to have: small, and different from one
+             channel to the next. centerCrop with a fixed box is what makes every avatar the
+             same size, and the outline provider in ChannelCardPresenter clips it to a circle. -->
         <ImageView
             android:id="@+id/channel_image"
-            android:adjustViewBounds="true"
-            android:scaleType="fitCenter"
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:layout_gravity="start"
+            android:layout_width="@dimen/channel_card_avatar_size"
+            android:layout_height="@dimen/channel_card_avatar_size"
+            android:scaleType="centerCrop"
             android:visibility="invisible"
             tools:ignore="ContentDescription"/>
+
+        <!-- layout_width 0 + weight 1 is what makes the name yield to the edge of the pill.
+             match_parent here would push past it, and a long name would be cut off by the
+             pill's own rounded end instead of ending in an ellipsis inside it.
+             singleLine + ellipsize=end was already here; it had nothing to work with. -->
         <com.liskovsoft.smartyoutubetv2.tv.ui.widgets.marqueetextviewcompat.MarqueeTextViewCompat
             android:id="@+id/channel_title"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:paddingStart="@dimen/channel_card_avatar_text_gap"
             android:singleLine="true"
             android:ellipsize="end"
-            android:layout_gravity="start|center_vertical"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:padding="@dimen/lb_basic_card_info_padding"
+            android:gravity="center_vertical"
+            android:textSize="@dimen/channel_card_text_size"
             android:textAlignment="textStart"/>
     </LinearLayout>
 </FrameLayout>

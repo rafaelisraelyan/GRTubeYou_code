@@ -22,6 +22,10 @@ public class SearchFieldPresenter extends Presenter {
     private static final String TAG = SearchFieldPresenter.class.getSimpleName();
     private int mWidth;
     private int mHeight;
+    /** GRTubeYou: the filter's own height and the air under it, so raising the channel row
+     *  does not turn this into a tall search bar. See onCreateViewHolder. */
+    private int mFilterHeightPx;
+    private int mFilterGapPx;
 
     public static class SearchFieldCallback {
         private String mText;
@@ -43,7 +47,20 @@ public class SearchFieldPresenter extends Presenter {
         View contentView = inflater.inflate(R.layout.search_field, parent, false);
 
         EditText editField = contentView.findViewById(R.id.simple_edit_value);
-        ViewUtil.setDimensions(editField, mWidth, -1); // don't do auto height
+        ViewUtil.setDimensions(editField, mWidth, mFilterHeightPx); // don't do auto height
+
+        // GRTubeYou: the filter gets its own height, not the row height.
+        //
+        // The field used to take channel_card_height, so raising the row to fit the channel pills
+        // would have made the filter a tall search bar. The brief asks for the filter to stay as
+        // it was - only aligned to the new column width - so the height moved to a dimen of its
+        // own instead of following the row.
+        //
+        // The width still comes from getCardDimensPx, because that is what puts the field at
+        // exactly the same width as the column below it, which is what "aligned to the new width"
+        // means. Only the height is separate.
+        contentView.setPadding(0, 0, 0, mFilterGapPx);
+
         contentView.setOnFocusChangeListener((v, hasFocus) -> {
             Log.d(TAG, "On edit field focused");
             if (hasFocus) {
@@ -97,6 +114,13 @@ public class SearchFieldPresenter extends Presenter {
 
         mWidth = dimens.first;
         mHeight = dimens.second;
+
+        // GRTubeYou: read the filter's own size. Deliberately NOT getCardDimensPx: that returns the
+        // channel row's height, which is now large on purpose, and a filter as tall as a channel row
+        // is a search bar the brief did not ask for.
+        android.content.res.Resources res = context.getResources();
+        mFilterHeightPx = res.getDimensionPixelSize(R.dimen.channel_card_filter_height);
+        mFilterGapPx = res.getDimensionPixelSize(R.dimen.channel_card_filter_gap);
     }
 
     private Pair<Integer, Integer> getCardDimensPx(Context context) {
