@@ -15,9 +15,11 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeaderPresenter.ChannelHeaderCallback;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeroPresenter.ChannelHeroCallback;
-import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelSortPresenter.ChannelSortCallback;
+import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelPillsPresenter.ChannelPillsCallback;
+import com.liskovsoft.mediaserviceinterfaces.data.ChannelTab;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 
+import java.util.ArrayList;
 import java.util.List;
 import com.liskovsoft.smartyoutubetv2.tv.ui.browse.video.MultipleRowsFragment;
 import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.misc.ProgressBarManager;
@@ -163,17 +165,28 @@ public class ChannelFragment extends MultipleRowsFragment implements ChannelView
      * sort row, not a blank one.
      */
     @Nullable
-    private ChannelSortCallback createSortRow() {
+    private ChannelPillsCallback createSortRow() {
         List<MediaGroup> options = mChannelPresenter.getSortOptions();
 
         if (options == null || options.isEmpty()) {
             return null;
         }
 
-        ChannelSortCallback sort = new ChannelSortCallback();
-        sort.options = options;
+        List<String> titles = new ArrayList<>();
+        for (MediaGroup option : options) {
+            titles.add(option.getTitle());
+        }
+
+        ChannelPillsCallback sort = new ChannelPillsCallback();
+        sort.titles = titles;
         sort.selectedIndex = mChannelPresenter.getSortIndex();
-        sort.onSortSelected = this::onSortSelected;
+        int[] clicked = { -1 };
+        sort.onPillClicked = index -> {
+            if (index >= 0 && index < options.size()) {
+                clicked[0] = index;
+                onSortSelected(options.get(index));
+            }
+        };
         return sort;
     }
 
@@ -183,6 +196,47 @@ public class ChannelFragment extends MultipleRowsFragment implements ChannelView
      * <p>The presenter does the work and then the row is rebuilt, so the chosen pill lights up at
      * once instead of waiting for whatever refresh might eventually notice.
      */
+    /**
+     * GRTubeYou: build the tab row, or nothing when the channel has no tabs.
+     *
+     * <p>Null rather than an empty row for the same reason the sort row is: a row with no pills is
+     * a band of dead space between the hero and the videos, and one more thing for the remote to
+     * cross for nothing.
+     */
+    @Nullable
+    private ChannelPillsCallback createTabsRow() {
+        List<ChannelTab> tabs = mChannelPresenter.getChannelTabs();
+
+        if (tabs == null || tabs.isEmpty()) {
+            return null;
+        }
+
+        List<String> titles = new ArrayList<>();
+
+        for (ChannelTab tab : tabs) {
+            titles.add(tab.getTitle());
+        }
+
+        ChannelPillsCallback row = new ChannelPillsCallback();
+        row.titles = titles;
+        row.selectedIndex = mChannelPresenter.getSelectedTabIndex();
+        row.onPillClicked = mChannelPresenter::onChannelTabSelected;
+        return row;
+    }
+
+    /**
+     * GRTubeYou: the tabs arrived, or the open tab changed.
+     *
+     * <p>Rebuilds both pill rows. The tab row changes because a new tab is open; the sort row is
+     * rebuilt with it because the options belong to the tab that is open, and the presenter drops
+     * them on a tab change - so a leftover sort row would be offering to sort content it cannot sort.
+     */
+    @Override
+    public void onChannelTabsChanged() {
+        addTabsRow(createTabsRow());
+        addSortRow(createSortRow());
+    }
+
     private void onSortSelected(MediaGroup option) {
         mChannelPresenter.onSortSelected(option);
         addSortRow(createSortRow());

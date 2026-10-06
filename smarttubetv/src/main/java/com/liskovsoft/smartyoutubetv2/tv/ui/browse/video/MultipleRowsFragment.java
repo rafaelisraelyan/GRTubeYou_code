@@ -30,8 +30,8 @@ import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeroPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.CustomVerticalGridPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.VerticalGridRowPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeroPresenter.ChannelHeroCallback;
-import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelSortPresenter;
-import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelSortPresenter.ChannelSortCallback;
+import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelPillsPresenter;
+import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelPillsPresenter.ChannelPillsCallback;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ShortsCardPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.VideoCardPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.CustomListRowPresenter;
@@ -63,8 +63,10 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
     private ChannelHeaderCallback mChannelHeaderCallback;
     /** GRTubeYou: the channel hero row, null on every other screen that uses this fragment. */
     private ChannelHeroCallback mChannelHeroCallback;
-    /** GRTubeYou: the sort pills row, null when the open tab has no sort options. */
-    private ChannelSortCallback mChannelSortCallback;
+    /** GRTubeYou: the channel's tabs, null until they arrive or if the channel has none. */
+    private ChannelPillsCallback mChannelTabsCallback;
+    /** GRTubeYou: the sort options, null when the open tab has none. */
+    private ChannelPillsCallback mChannelSortCallback;
     /**
      * GRTubeYou: card width to divide the screen by when the content rows are grids, or 0 for
      * horizontal strips. 0 is the default so every screen keeps the layout it had until it asks
@@ -117,8 +119,21 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
      * row and not a menu: on a television a menu means open, choose, dismiss, and the option the
      * user wants is usually the first one they looked for.
      */
-    protected void addSortRow(ChannelSortCallback callback) {
+    protected void addSortRow(ChannelPillsCallback callback) {
         mChannelSortCallback = callback;
+        insertHeaderRows();
+    }
+
+    /**
+     * GRTubeYou: put the channel's tabs between the hero and the sort options.
+     *
+     * <p>That order is the one the page reads in: who this is, then what parts of it there are,
+     * then how to arrange the part you are looking at. Sort sits below the tabs because the sort
+     * options belong to whichever tab is open - a channel's Playlists tab has no «Latest/ Popular/»r
+     * and showing them there would be offering a choice that cannot be made.
+     */
+    protected void addTabsRow(ChannelPillsCallback callback) {
+        mChannelTabsCallback = callback;
         insertHeaderRows();
     }
 
@@ -132,6 +147,7 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
         int index = 0;
         if (mChannelHeaderCallback != null) index++;
         if (mChannelHeroCallback != null) index++;
+        if (mChannelTabsCallback != null) index++;
         if (mChannelSortCallback != null) index++;
         return index;
     }
@@ -218,7 +234,7 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
         presenterSelector.addClassPresenter(ChannelHeroCallback.class, new ChannelHeroPresenter());
         // GRTubeYou: same reasoning - registered unconditionally so the sort row can arrive after
         // the first content row has already loaded, which is when the options turn up.
-        presenterSelector.addClassPresenter(ChannelSortCallback.class, new ChannelSortPresenter());
+        presenterSelector.addClassPresenter(ChannelPillsCallback.class, new ChannelPillsPresenter());
 
         mRowsAdapter = new ArrayObjectAdapter(presenterSelector);
         setAdapter(mRowsAdapter);
@@ -243,7 +259,7 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
 
         removeHeaderRow(ChannelHeaderCallback.class);
         removeHeaderRow(ChannelHeroCallback.class);
-        removeHeaderRow(ChannelSortCallback.class);
+        removeHeaderRow(ChannelPillsCallback.class);
 
         // One counter, not a hardcoded index per row. With three non-content rows the "insert at
         // index 1 if the header exists" arithmetic was three chances to be wrong, and the order
@@ -256,6 +272,10 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
 
         if (mChannelHeroCallback != null) {
             mRowsAdapter.add(index++, mChannelHeroCallback);
+        }
+
+        if (mChannelTabsCallback != null) {
+            mRowsAdapter.add(index++, mChannelTabsCallback);
         }
 
         if (mChannelSortCallback != null) {

@@ -17,4 +17,13 @@ public interface ChannelView {
      * nothing else would move the row into place.
      */
     void onSortingOptionsChanged();
+
+    /**
+     * GRTubeYou: the channel's tabs have arrived, or the open tab has changed.
+     *
+     * <p>One method rather than an argument because the view rebuilds the row from whatever
+     * the presenter currently knows, and passing a list would let the two disagree - the row would
+     * show tabs from the moment of the call while the presenter had already moved on.
+     */
+    void onChannelTabsChanged();
 }

@@ -3,6 +3,7 @@ package com.liskovsoft.smartyoutubetv2.common.app.presenters;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
+import com.liskovsoft.mediaserviceinterfaces.data.ChannelTab;
 import com.liskovsoft.mediaserviceinterfaces.MediaItemService;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
 import com.liskovsoft.sharedutils.helpers.Helpers;
@@ -51,6 +52,10 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
     private final List<MediaGroup> mSortOptions = new ArrayList<>();
     /** GRTubeYou: the in-flight request for those options, so a second channel cancels the first. */
     private Disposable mSortingAction;
+    /** GRTubeYou: the open channel's tabs, and which one is open. */
+    private final List<ChannelTab> mChannelTabs = new ArrayList<>();
+    private int mSelectedTabIndex = -1;
+    private Disposable mTabsAction;
     private Video mChannel;
 
     private interface OnChannelId {
@@ -83,6 +88,7 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
         if (mChannelId != null) {
             getView().clear();
             updateRows(obtainChannelObservable(mChannelId));
+            loadChannelTabs();
             // GRTubeYou: the sort pills. Loaded together with the rows rather than on the first
             // click, because on a television a row that fills in after the page appears is a row
             // the user has already scrolled past - and it costs the same request either way.
@@ -249,7 +255,7 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
     }
 
     private void disposeActions() {
-        RxHelper.disposeActions(mUpdateAction, mScrollAction, mSortingAction, mSubscribeAction);
+        RxHelper.disposeActions(mUpdateAction, mScrollAction, mSortingAction, mSubscribeAction, mTabsAction);
         getServiceManager().disposeActions();
         mSortIdx = 0;
         mBrowseProcessor.dispose();
@@ -463,6 +469,100 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
      * did before this row existed. Logging it is enough - there is nothing to retry into, because
      * the only retry the user can trigger is a press on a pill, and there are no pills without this.
      */
+    /**
+     * GRTubeYou: fetch the channel's tabs.
+     *
+     * <p>A separate request from the videos, and that is not an oversight: the tabs only exist in
+     * the web client's response. The tv client returns a flat list of sections for a channel with
+     * no tab layer at all, so there is nothing to read them from on the call that loads the videos.
+     *
+     * <p>A failure leaves the list empty and the page simply has no tab row, which is what it did
+     * before this existed. Sorting and the videos do not depend on it.
+     */
+    private void loadChannelTabs() {
+        if (mChannelId == null) {
+            return;
+        }
+
+        String channelId = mChannelId;
+        RxHelper.disposeActions(mTabsAction);
+        mTabsAction = getContentService().getChannelTabsObserve(channelId).subscribe(
+                items -> {
+                    // The view may have moved on to another channel while this was in flight.
+                    // Tabs fetched for the previous channel would switch the wrong videos.
+                    if (!TextUtils.equals(channelId, getChannelId())) {
+                        return;
+                    }
+
+                    mChannelTabs.clear();
+
+                    if (items != null) {
+                        for (ChannelTab tab : items) {
+                            if (tab != null && tab.getTitle() != null && tab.getParams() != null) {
+                                mChannelTabs.add(tab);
+                            }
+                        }
+                    }
+
+                    mSelectedTabIndex = -1;
+
+                    if (getView() != null) {
+                        getView().onChannelTabsChanged();
+                    }
+                },
+                error -> Log.e(TAG, "loadChannelTabs error: %s", error.getMessage())
+        );
+    }
+
+    /** GRTubeYou: the channel's tabs, empty when they are not known or there are none. */
+    public List<ChannelTab> getChannelTabs() {
+        return mChannelTabs;
+    }
+
+    /** GRTubeYou: which tab is open, -1 when the page is showing the channel rather than a tab. */
+    public int getSelectedTabIndex() {
+        return mSelectedTabIndex;
+    }
+
+    /**
+     * GRTubeYou: a tab pill was pressed.
+     *
+     * <p>The tab's own opaque parameter is what gets requested - YouTube has no tab id, only that
+     * string, and decoding or rebuilding it would silently load a different tab. It is carried on a
+     * Video purely as a carrier: getChannelObserve(MediaItem) already reads params from an item, so
+     * this reuses the public interface rather than adding a method that takes a String.
+     *
+     * <p>The rows are cleared first, because tabs show entirely different content - a grid of
+     * videos against a list of playlists - and leaving the old rows underneath would mix them.
+     * Clearing re-inserts the hero and the tab row, so the page does not lose its header.
+     *
+     * <p>The sort options are dropped rather than carried over: they belong to the tab that was
+     * open, and showing the previous tab's options over the new tab's content would offer a choice
+     * that sorts nothing. They are requested again for the new tab.
+     */
+    public void onChannelTabSelected(int index) {
+        if (index < 0 || index >= mChannelTabs.size()) {
+            return;
+        }
+
+        ChannelTab tab = mChannelTabs.get(index);
+        mSelectedTabIndex = index;
+
+        mSortOptions.clear();
+        mSortIdx = -1;
+
+        if (getView() == null) {
+            return;
+        }
+
+        getView().clear();
+        updateRows(getContentService().getChannelObserve(getChannelId(), tab.getParams()));
+        loadSortingOptions();
+
+        if (getView() != null) {
+            getView().onChannelTabsChanged();
+        }
+    }
     private void loadSortingOptions() {
         if (mChannelId == null) {
             return;
