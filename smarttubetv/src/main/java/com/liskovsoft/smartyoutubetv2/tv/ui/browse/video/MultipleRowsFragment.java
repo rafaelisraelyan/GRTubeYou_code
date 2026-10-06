@@ -14,6 +14,7 @@ import androidx.leanback.widget.Presenter;
 import androidx.leanback.widget.Row;
 import androidx.leanback.widget.RowPresenter;
 import androidx.leanback.widget.RowPresenter.ViewHolder;
+import androidx.leanback.widget.VerticalGridPresenter;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.liskovsoft.sharedutils.helpers.Helpers;
@@ -26,6 +27,8 @@ import com.liskovsoft.smartyoutubetv2.tv.adapter.VideoGroupObjectAdapter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeaderPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeaderPresenter.ChannelHeaderCallback;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeroPresenter;
+import com.liskovsoft.smartyoutubetv2.tv.presenter.CustomVerticalGridPresenter;
+import com.liskovsoft.smartyoutubetv2.tv.presenter.VerticalGridRowPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeroPresenter.ChannelHeroCallback;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelSortPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelSortPresenter.ChannelSortCallback;
@@ -62,6 +65,12 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
     private ChannelHeroCallback mChannelHeroCallback;
     /** GRTubeYou: the sort pills row, null when the open tab has no sort options. */
     private ChannelSortCallback mChannelSortCallback;
+    /**
+     * GRTubeYou: card width to divide the screen by when the content rows are grids, or 0 for
+     * horizontal strips. 0 is the default so every screen keeps the layout it had until it asks
+     * for this by name.
+     */
+    private int mGridCardWidthResId;
     /**
      * GRTubeYou: groups whose explicit row position has already been shifted by the non-content
      * rows above them. Without this a group that is re-submitted with a position would be pushed
@@ -155,16 +164,54 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
      * Before this, addHero could only be called before setupAdapter ran, which is a trap: it
      * works until something calls setupAdapter later and quietly replaces the adapter.
      */
+    /**
+     * GRTubeYou: show the content rows as vertical grids rather than horizontal strips.
+     *
+     * <p>Opt-in, and off by default, because two screens share this fragment and only one of them
+     * wants it. VideoRowsFragment is a plain list of rows and switching it to grids would change
+     * navigation on a screen nobody asked to have changed.
+     *
+     * <p>Must be called BEFORE the adapter exists - after that, the presenter selector has already
+     * been built and registering a second presenter for ListRow would have no effect. The channel
+     * page calls it from onCreate, which is before setupAdapter runs.
+     *
+     * @param cardWidthResId the width to divide the screen by, which decides the column count
+     */
+    protected void useVerticalGridRows(int cardWidthResId) {
+        if (mRowsAdapter != null) {
+            throw new IllegalStateException("useVerticalGridRows must be called before the adapter is set up");
+        }
+
+        mGridCardWidthResId = cardWidthResId;
+    }
+
     private void ensureAdapter() {
         if (mRowsAdapter != null) {
             return;
         }
 
-        mRowPresenter = new CustomListRowPresenter();
-        mRowPresenter.enableChildRoundedCorners(getMainUIData().isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS));
-
         ClassPresenterSelector presenterSelector = new ClassPresenterSelector();
-        presenterSelector.addClassPresenter(ListRow.class, mRowPresenter);
+
+        if (mGridCardWidthResId > 0) {
+            // GRTubeYou: the grid. Built here rather than in the subclass because the column count
+            // needs this fragment's context and the user's grid scale setting, and both are only
+            // available once the fragment exists.
+            VerticalGridPresenter gridPresenter = new CustomVerticalGridPresenter();
+
+            float cardScale = MainUIData.instance(requireContext()).getVideoGridScale();
+
+            gridPresenter.setNumberOfColumns(Math.max(
+                    GridFragmentHelper.getMaxColsNum(requireContext(), mGridCardWidthResId, cardScale), 1));
+            gridPresenter.enableChildRoundedCorners(
+                    getMainUIData().isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS));
+
+            presenterSelector.addClassPresenter(ListRow.class, new VerticalGridRowPresenter(gridPresenter));
+        } else {
+            mRowPresenter = new CustomListRowPresenter();
+            mRowPresenter.enableChildRoundedCorners(getMainUIData().isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS));
+            presenterSelector.addClassPresenter(ListRow.class, mRowPresenter);
+        }
+
         presenterSelector.addClassPresenter(ChannelHeaderCallback.class, new ChannelHeaderPresenter());
         // GRTubeYou: registered unconditionally so the hero can be added at any time, including
         // after the first content row has loaded.

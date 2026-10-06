@@ -195,4 +195,18 @@
          literal because the presenter needs it as a float for the drawable, and a
          literal there could silently stop matching the height in the layout. -->
     <dimen name="channel_sort_corner_radius">20dp</dimen>
+
+    <!-- GRTubeYou: card width for the channel page grid. 152dp is DERIVED, not chosen.
+         GridFragmentHelper counts columns as
+         (screenWidth - 10% of it) / (cardWidth + grid_item_horizontal_spacing),
+         and on a 1920x1080 screen at density 2 that is 1728px usable and a 15dp (30px)
+         spacing. So:
+             card_width 200dp -> 1728/430 = 4.02 -> 4 columns  (what the app shipped)
+             152dp        -> 1728/334 = 5.17 -> 5 columns  (the reference's proportion)
+         The exact threshold for a fifth column is 157.8dp, so 152dp sits under it with
+         room to spare: a value at 157.8dp would compute to exactly 5.00 and a single
+         pixel of rounding either way would drop the page back to four columns. This is
+         a separate resource rather than a change to card_width, which is used by every
+         other grid in the app and would have moved all of them. -->
+    <dimen name="channel_grid_card_width">152dp</dimen>
 </resources>

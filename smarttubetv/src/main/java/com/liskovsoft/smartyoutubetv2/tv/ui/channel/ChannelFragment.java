@@ -13,6 +13,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.views.ChannelView;
 import com.liskovsoft.smartyoutubetv2.common.misc.CrashRestorer;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeaderPresenter.ChannelHeaderCallback;
+import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeroPresenter.ChannelHeroCallback;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelSortPresenter.ChannelSortCallback;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
@@ -39,6 +40,10 @@ public class ChannelFragment extends MultipleRowsFragment implements ChannelView
 
         mCrashRestorer = new CrashRestorer(getContext(), savedInstanceState);
         mIsFragmentCreated = true;
+        // GRTubeYou: the content rows become vertical grids. Asked for here, before the adapter
+        // exists, because the presenter selector is built once and a later request would have no
+        // effect. VideoRowsFragment shares this base class and is left with its rows.
+        useVerticalGridRows(R.dimen.channel_grid_card_width);
         mChannelPresenter = ChannelPresenter.instance(getContext());
         mChannelPresenter.setView(this);
 
