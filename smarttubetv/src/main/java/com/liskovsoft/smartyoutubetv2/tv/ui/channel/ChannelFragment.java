@@ -15,7 +15,7 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeaderPresenter.ChannelHeaderCallback;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeroPresenter.ChannelHeroCallback;
-import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelPillsPresenter.ChannelPillsCallback;
+import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelPills;
 import com.liskovsoft.mediaserviceinterfaces.data.ChannelTab;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 
@@ -161,46 +161,34 @@ public class ChannelFragment extends MultipleRowsFragment implements ChannelView
      * <p>Built even when there is no channel yet, so the row exists from the first frame and the
      * content rows do not move when the data arrives. An empty hero that gets filled in is better
      * than a hero that appears late: appearing late shifts every row on the screen.
+     *
+     * <p>THE TABS AND THE FILTERS GO IN HERE TOO. They were two rows of their own, and a row in a
+     * rows fragment is a screen tall - so the page was four screens: search, hero, tabs, filters,
+     * then the videos. The screenshot after beta24 showed the hero pushed off the top entirely and
+     * the filters present in the view tree but nowhere on the screen. One row fixes that, and it is
+     * why every arrival below now calls addHero and not a row of its own.
      */
     private ChannelHeroCallback createHeroRow() {
         ChannelHeroCallback hero = new ChannelHeroCallback();
         hero.channel = mChannelPresenter.getChannel();
         hero.onSubscribeClicked = this::onHeroSubscribeClicked;
+        hero.tabs = createTabPills();
+        hero.filters = createSortPills();
         return hero;
     }
 
     /**
-     * GRTubeYou: build the sort row, or nothing at all when the open tab has no options.
+     * GRTubeYou: the sort options, or null when the open tab has none.
      *
-     * <p>Returns null rather than an empty row on purpose: an empty row would sit between the hero
-     * and the videos as a band of dead space, and the option list is empty both while the request is
-     * in flight and for good on a tab that has none. A tab that has no sort options should show no
-     * sort row, not a blank one.
+     * <p>Null rather than an empty set on purpose: the option list is empty both while the request is
+     * in flight and for good on a tab that has none, and an empty row between the hero and the
+     * videos is a band of dead space. A tab that has no sort options should show no filters.
      */
     @Nullable
-    private ChannelPillsCallback createSortRow() {
+    private List<MediaGroup> createSortOptions() {
         List<MediaGroup> options = mChannelPresenter.getSortOptions();
 
-        if (options == null || options.isEmpty()) {
-            return null;
-        }
-
-        List<String> titles = new ArrayList<>();
-        for (MediaGroup option : options) {
-            titles.add(option.getTitle());
-        }
-
-        ChannelPillsCallback sort = new ChannelPillsCallback();
-        sort.titles = titles;
-        sort.selectedIndex = mChannelPresenter.getSortIndex();
-        int[] clicked = { -1 };
-        sort.onPillClicked = index -> {
-            if (index >= 0 && index < options.size()) {
-                clicked[0] = index;
-                onSortSelected(options.get(index));
-            }
-        };
-        return sort;
+        return options == null || options.isEmpty() ? null : options;
     }
 
     /**
@@ -210,17 +198,35 @@ public class ChannelFragment extends MultipleRowsFragment implements ChannelView
      * once instead of waiting for whatever refresh might eventually notice.
      */
     /**
-     * GRTubeYou: build the tab row, or nothing when the channel has no tabs.
+     * GRTubeYou: the channel's tabs, or null when it has none.
      *
-     * <p>Null rather than an empty row for the same reason the sort row is: a row with no pills is
-     * a band of dead space between the hero and the videos, and one more thing for the remote to
-     * cross for nothing.
+     * <p>Null rather than an empty set for the same reason the sort options are: a row with no pills
+     * is a band of dead space, and one more thing for the remote to cross for nothing.
      */
     @Nullable
-    private ChannelPillsCallback createTabsRow() {
+    private List<ChannelTab> createTabs() {
         List<ChannelTab> tabs = mChannelPresenter.getChannelTabs();
 
-        if (tabs == null || tabs.isEmpty()) {
+        return tabs == null || tabs.isEmpty() ? null : tabs;
+    }
+
+    /**
+     * GRTubeYou: the tabs as pills.
+     *
+     * <p>THE CLICK LOOKS UP IN THE LIST THAT WAS CURRENT AT BIND TIME, not in whatever the presenter
+     * holds now. The pill only knows its own index; the titles it was laid out from and the list the
+     * presenter would hand back a moment later are two lists, and only the first one knows which tab
+     * that index named. Indexing the present would mean a tab press after the list changed picks a
+     * different tab than the one under the remote.
+     *
+     * <p>Not an overload of the sort version: both take a List, so one method could not tell them
+     * apart after erasure.
+     */
+    @Nullable
+    private ChannelPills createTabPills() {
+        List<ChannelTab> tabs = createTabs();
+
+        if (tabs == null) {
             return null;
         }
 
@@ -230,29 +236,57 @@ public class ChannelFragment extends MultipleRowsFragment implements ChannelView
             titles.add(tab.getTitle());
         }
 
-        ChannelPillsCallback row = new ChannelPillsCallback();
-        row.titles = titles;
-        row.selectedIndex = mChannelPresenter.getSelectedTabIndex();
-        row.onPillClicked = mChannelPresenter::onChannelTabSelected;
-        return row;
+        ChannelPills pills = new ChannelPills();
+        pills.titles = titles;
+        pills.selectedIndex = mChannelPresenter.getSelectedTabIndex();
+        pills.onPillClicked = mChannelPresenter::onChannelTabSelected;
+        return pills;
+    }
+
+    /**
+     * GRTubeYou: the sort options as pills, under the tabs.
+     */
+    @Nullable
+    private ChannelPills createSortPills() {
+        List<MediaGroup> options = createSortOptions();
+
+        if (options == null) {
+            return null;
+        }
+
+        List<String> titles = new ArrayList<>();
+
+        for (MediaGroup option : options) {
+            titles.add(option.getTitle());
+        }
+
+        ChannelPills pills = new ChannelPills();
+        pills.titles = titles;
+        pills.selectedIndex = mChannelPresenter.getSortIndex();
+        pills.onPillClicked = index -> {
+            if (index >= 0 && index < options.size()) {
+                onSortSelected(options.get(index));
+            }
+        };
+        return pills;
     }
 
     /**
      * GRTubeYou: the tabs arrived, or the open tab changed.
      *
-     * <p>Rebuilds both pill rows. The tab row changes because a new tab is open; the sort row is
-     * rebuilt with it because the options belong to the tab that is open, and the presenter drops
-     * them on a tab change - so a leftover sort row would be offering to sort content it cannot sort.
+     * <p>Rebuilds the hero, which carries the tabs and the filters with it. The filters are rebuilt
+     * at the same time because the options belong to the tab that is open, and the presenter drops
+     * them on a tab change - so a leftover filter row would be offering to sort content it cannot
+     * sort.
      */
     @Override
     public void onChannelTabsChanged() {
-        addTabsRow(createTabsRow());
-        addSortRow(createSortRow());
+        addHero(createHeroRow());
     }
 
     private void onSortSelected(MediaGroup option) {
         mChannelPresenter.onSortSelected(option);
-        addSortRow(createSortRow());
+        addHero(createHeroRow());
     }
 
     @Override
@@ -278,12 +312,12 @@ public class ChannelFragment extends MultipleRowsFragment implements ChannelView
     /**
      * GRTubeYou: the sorting options arrived.
      *
-     * <p>Adds the row, or leaves the page as it is when there are none. A channel tab with no sort
-     * options gets no row at all - not an empty one, which would be a band of dead space between
-     * the hero and the videos and one more thing for the remote to travel through for nothing.
+     * <p>Rebuilds the hero, which carries them with it. A channel tab with no sort options gets no
+     * filters - not an empty row, which would be a band of dead space between the hero and the
+     * videos and one more thing for the remote to travel through for nothing.
      */
     @Override
     public void onSortingOptionsChanged() {
-        addSortRow(createSortRow());
+        addHero(createHeroRow());
     }
 }

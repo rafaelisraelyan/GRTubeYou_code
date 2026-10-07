@@ -88,11 +88,6 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
         if (mChannelId != null) {
             getView().clear();
             updateRows(obtainChannelObservable(mChannelId));
-            loadChannelTabs();
-            // GRTubeYou: the sort pills. Loaded together with the rows rather than on the first
-            // click, because on a television a row that fills in after the page appears is a row
-            // the user has already scrolled past - and it costs the same request either way.
-            loadSortingOptions();
         } else if (!mPendingGroups.isEmpty()) {
             getView().clear();
             for (List<MediaGroup> group : mPendingGroups) {
@@ -100,6 +95,17 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
             }
             mPendingGroups.clear();
         }
+
+        // GRTubeYou: the tabs and the sort options, loaded once, whichever route got us here.
+        //
+        // They were called inside the first branch only, and a channel opened from search results
+        // arrives by the second one - through mPendingGroups, not mChannelId. So on that path they
+        // were never requested at all, and the rows were not merely invisible: they were absent
+        // from the view tree, which is how it was found. A screenshot of a page whose tabs are
+        // missing cannot tell you whether they failed to load or failed to draw; the view hierarchy
+        // can, and it said channel_sort_container 0 and channel_hero_title 1.
+        loadChannelTabs();
+        loadSortingOptions();
     }
 
     @Override
@@ -480,11 +486,15 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
      * before this existed. Sorting and the videos do not depend on it.
      */
     private void loadChannelTabs() {
-        if (mChannelId == null) {
+        // getChannelId(), not the field: it falls back to the channel the rows gave us,
+        // which is the only source of an id on the route where the page is opened from
+        // search results. Reading the field here would return null on exactly that route
+        // and quietly skip the load - the same bug one level down from where it was.
+        String channelId = getChannelId();
+
+        if (channelId == null) {
             return;
         }
-
-        String channelId = mChannelId;
         RxHelper.disposeActions(mTabsAction);
         mTabsAction = getContentService().getChannelTabsObserve(channelId).subscribe(
                 items -> {
@@ -564,11 +574,15 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
         }
     }
     private void loadSortingOptions() {
-        if (mChannelId == null) {
+        // getChannelId(), not the field: it falls back to the channel the rows gave us,
+        // which is the only source of an id on the route where the page is opened from
+        // search results. Reading the field here would return null on exactly that route
+        // and quietly skip the load - the same bug one level down from where it was.
+        String channelId = getChannelId();
+
+        if (channelId == null) {
             return;
         }
-
-        String channelId = mChannelId;
         RxHelper.disposeActions(mSortingAction);
         mSortingAction = getContentService().getChannelSortingOptionsObserve(channelId).subscribe(
                 items -> {

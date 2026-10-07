@@ -8,6 +8,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.leanback.widget.Row;
@@ -55,6 +56,17 @@ public class ChannelHeroPresenter extends RowPresenter {
     public static class ChannelHeroCallback extends Row {
         public Video channel;
         public OnSubscribeClicked onSubscribeClicked;
+
+        /**
+         * GRTubeYou: the tabs and the sort options, drawn into this row instead of rows of their own.
+         *
+         * <p>EQUALS DOES NOT LOOK AT THEM, and that is deliberate. The row is identified by the
+         * channel, and the tabs change without the channel changing - so comparing them would make
+         * every tab press look like a different channel and throw away the loaded avatar. The row is
+         * re-added on every change, which re-binds it, which is what actually redraws the pills.
+         */
+        public ChannelPills tabs;
+        public ChannelPills filters;
 
         public interface OnSubscribeClicked {
             void onSubscribeClicked(Video channel);
@@ -116,6 +128,22 @@ public class ChannelHeroPresenter extends RowPresenter {
         bindTitle(title, channel);
         bindMeta(meta, channel);
         bindSubscribe(subscribe, channel, hero);
+
+        // GRTubeYou: the tabs and the filters, in the same row as the hero. bind() hides a
+        // container it has nothing for, so a channel with neither shows neither - which is the
+        // reason the old separate rows returned null instead of an empty row.
+        if (hero.tabs != null) {
+            hero.tabs.bind(root.findViewById(R.id.channel_tabs_container), null);
+        } else {
+            root.findViewById(R.id.channel_tabs_container).setVisibility(View.GONE);
+        }
+
+        if (hero.filters != null) {
+            hero.filters.bind(root.findViewById(R.id.channel_filters_container), root.findViewById(R.id.channel_hero_divider));
+        } else {
+            root.findViewById(R.id.channel_filters_container).setVisibility(View.GONE);
+            root.findViewById(R.id.channel_hero_divider).setVisibility(View.GONE);
+        }
     }
 
     @Override
@@ -130,6 +158,12 @@ public class ChannelHeroPresenter extends RowPresenter {
         TextView subscribe = root.findViewById(R.id.channel_hero_subscribe);
         subscribe.setOnClickListener(null);
         subscribe.setOnFocusChangeListener(null);
+
+        // GRTubeYou: the pills go too, and for the same reason the avatar does. This row holder is
+        // reused, and nine tabs left in a container are nine views still holding their text and their
+        // click listeners when the next channel's row is bound here.
+        ((LinearLayout) root.findViewById(R.id.channel_tabs_container)).removeAllViews();
+        ((LinearLayout) root.findViewById(R.id.channel_filters_container)).removeAllViews();
     }
 
     private void bindAvatar(Context context, ImageView avatar, Video channel) {

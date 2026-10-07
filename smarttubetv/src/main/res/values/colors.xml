@@ -134,7 +134,12 @@
          the ones already in use here - scheme_grey_background is #181818 - so the hero
          does not look like something bolted on from another design. -->
     <color name="channel_hero_banner">#1B1D21</color>
+    <!-- The banner surface, two steps above the app's own background so it reads as a block and
+         not as a hole. It was lighter than this and looked like a grey box. -->
     <color name="channel_hero_avatar_ring">#0A0A0A</color>
+    <!-- GRTubeYou: the hero's secondary line. The brief asks for 65-80% brightness; this is 70%.
+         It was @color/white_50, which on black reads as half-faded rather than as a dimmer white. -->
+    <color name="channel_hero_meta">#B3FFFFFF</color>
     <color name="channel_hero_subscribe">#F4F4F4</color>
     <color name="channel_hero_subscribe_text">#111111</color>
     <color name="channel_hero_subscribed_bg">#2A2D31</color>

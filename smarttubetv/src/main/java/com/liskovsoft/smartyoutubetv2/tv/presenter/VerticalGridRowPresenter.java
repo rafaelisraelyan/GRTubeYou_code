@@ -35,13 +35,15 @@ import java.util.Map;
 public class VerticalGridRowPresenter extends RowPresenter {
     private final VerticalGridPresenter mGridPresenter;
     private final Map<View, Presenter.ViewHolder> mGridHolders = new HashMap<>();
+    private final int mRowHeightPx;
 
-    public VerticalGridRowPresenter(VerticalGridPresenter gridPresenter) {
+    public VerticalGridRowPresenter(VerticalGridPresenter gridPresenter, int rowHeightPx) {
         if (gridPresenter == null) {
             throw new IllegalArgumentException("gridPresenter is null");
         }
 
         mGridPresenter = gridPresenter;
+        mRowHeightPx = rowHeightPx;
     }
 
     @Override
@@ -51,6 +53,36 @@ public class VerticalGridRowPresenter extends RowPresenter {
         Presenter.ViewHolder gridHolder = mGridPresenter.onCreateViewHolder(parent);
 
         mGridHolders.put(gridHolder.view, gridHolder);
+
+        // GRTubeYou: THE ROW'S HEIGHT IS DECLARED HERE, and everything about the channel page
+        // drawing on top of itself follows from not having been.
+        //
+        // The rows fragment measures a row BEFORE the adapter is attached to it. At that moment the
+        // grid has no children, a RecyclerView with wrap_content therefore measures to nothing, and
+        // the row collapses to whatever is left - the row header, measured at 102px. The cards are
+        // then bound and lay out at 461px, in a 102px box, and every line overflows into the next.
+        //
+        // Measured, not assumed: the home screen was checked against the same VideoCardPresenter
+        // and the same card_width/card_height, with two-line titles, and it does not overlap - which
+        // is what rules out the card and leaves this.
+        //
+        // Leanback offers no way to say this from XML for a vertical grid: GridLayoutManager:838
+        // setRowHeight() is package-private and its only caller is HorizontalGridView, which is why
+        // lb:rowHeight="wrap_content" (the attribute the horizontal rows use) does nothing here.
+        // RowContainerView, the per-row wrapper, is itself wrap_content, so a number is the only
+        // thing that can stand in for a measurement that has not happened yet.
+        //
+        // ONE LINE OF CARDS, plus the vertical spacing between lines. Enough to stop the overlap;
+        // whether the channel page should show one line or fill the rest of the screen is a layout
+        // decision, and it is taken by changing this number rather than by re-diagnosing.
+        ViewGroup.LayoutParams lp = gridHolder.view.getLayoutParams();
+
+        if (lp == null) {
+            lp = new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+
+        lp.height = mRowHeightPx;
+        gridHolder.view.setLayoutParams(lp);
 
         // Wraps the same View. RowPresenter needs its own type, and both holders refer to one view,
         // so the row and the grid stay describing the same thing.

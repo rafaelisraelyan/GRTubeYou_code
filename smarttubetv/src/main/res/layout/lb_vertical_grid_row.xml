@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  GRTubeYou: the channel page's video grid, as a row.
+
+  WHY THIS FILE EXISTS, AND WHY IT IS A NEAR COPY OF LEANBACK'S lb_vertical_grid.xml
+
+  The library's layout declares:
+
+      android:layout_height="match_parent"
+      lb:columnWidth="wrap_content"        (and no lb:rowHeight at all)
+
+  The horizontal row that works everywhere else, lb_list_row.xml, declares:
+
+      android:layout_height="wrap_content"
+      lb:rowHeight="wrap_content"
+
+  That difference is the whole bug. GridLayoutManager.measureChild decides a row's height like
+  this:
+
+      final int secondarySpec =
+          (mRowSizeSecondaryRequested == ViewGroup.LayoutParams.WRAP_CONTENT)
+              ? MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)   // by content
+              : MeasureSpec.makeMeasureSpec(mFixedRowSizeSecondary, EXACTLY);  // fixed
+
+  A HorizontalGridView reads lb:rowHeight out of its XML attributes, so the working rows get
+  UNSPECIFIED and measure to whatever their cards need. VerticalGridView has no such attribute -
+  GridLayoutManager:838 setRowHeight() exists, but it is package-private and unreachable from here,
+  and its only caller is HorizontalGridView - so the channel page's grid never got WRAP_CONTENT.
+
+  With no rowHeight and layout_height="match_parent" the row is pinned to EXACTLY(102px) as
+  measured on the emulator, while its cards are 461px tall. Every line of the grid then overflows
+  into the next one, which is what the screenshots showed: video cards drawn on top of the
+  channel header and on top of each other.
+
+  So the grid is given the same two things lb_list_row.xml gives the horizontal rows: match_parent
+  width (the grid lays out its own columns) and wrap_content height.
+
+  NOT a copy of lb_list_row.xml: it is a HorizontalGridView, and the channel page wants columns.
+  The attributes below are the part that had to match.
+
+  THE ID IS row_content, AND THAT WAS THE ACTUAL BUG.
+  RowsSupportFragment.onViewCreated does:
+
+      getVerticalGridView().setItemAlignmentViewId(R.id.row_content);
+
+  and RowPresenter's own javadoc says the same thing about subclasses:
+
+      "The subclass must use layout id row_content for the widget that will be aligned to the
+       title of any HeadersFragment that may exist in the parent fragment."
+
+  lb_list_row.xml honours that. This file did not - it was carrying the library's default
+  browse_grid - so the rows fragment had no anchor view to align against and drew each grid at the
+  wrong offset. Measured on the emulator: the hero row ended at y=489 while the video row painted
+  itself from y=371, 118px above its own container, on top of the header and on top of each other.
+
+  Declaring lb:rowHeight="wrap_content" (as the first attempt did) could not have fixed it, because
+  VerticalGridView has no such attribute at all: GridLayoutManager:838 setRowHeight() is
+  package-private and its only caller is HorizontalGridView. There is no XML route to it for a
+  vertical grid, which is why the id is the lever and not an attribute.
+-->
+<androidx.leanback.widget.VerticalGridView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:lb="http://schemas.android.com/apk/res-auto"
+    android:id="@id/row_content"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clipToPadding="false"
+    lb:columnWidth="wrap_content"
+    style="?attr/itemsVerticalGridStyle"/>

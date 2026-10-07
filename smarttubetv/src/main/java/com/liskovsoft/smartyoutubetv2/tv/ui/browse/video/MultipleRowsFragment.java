@@ -30,8 +30,9 @@ import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeroPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.CustomVerticalGridPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.VerticalGridRowPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeroPresenter.ChannelHeroCallback;
-import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelPillsPresenter;
-import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelPillsPresenter.ChannelPillsCallback;
+import com.liskovsoft.smartyoutubetv2.tv.R;
+import android.content.Context;
+import android.util.Pair;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ShortsCardPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.VideoCardPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.CustomListRowPresenter;
@@ -63,10 +64,9 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
     private ChannelHeaderCallback mChannelHeaderCallback;
     /** GRTubeYou: the channel hero row, null on every other screen that uses this fragment. */
     private ChannelHeroCallback mChannelHeroCallback;
-    /** GRTubeYou: the channel's tabs, null until they arrive or if the channel has none. */
-    private ChannelPillsCallback mChannelTabsCallback;
-    /** GRTubeYou: the sort options, null when the open tab has none. */
-    private ChannelPillsCallback mChannelSortCallback;
+    // GRTubeYou: the tabs and the sort options live INSIDE the hero row, not in rows of their own.
+    // mChannelTabsCallback and mChannelSortCallback are gone, with addTabsRow() and addSortRow()
+    // - see getFirstContentIndex().
     /**
      * GRTubeYou: the value getContentCardWidthResId() returns for «no grid». A named constant
      * rather than a literal 0 at the return site, so the two places that mean «no grid» cannot
@@ -112,43 +112,21 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
     }
 
     /**
-     * GRTubeYou: put the sort row under the hero.
-     *
-     * <p>The sort options themselves come from the channel's Videos tab and are built into the
-     * callback, so this row appears only on the tab that actually has them. That is why it is a
-     * row and not a menu: on a television a menu means open, choose, dismiss, and the option the
-     * user wants is usually the first one they looked for.
-     */
-    protected void addSortRow(ChannelPillsCallback callback) {
-        mChannelSortCallback = callback;
-        insertHeaderRows();
-    }
-
-    /**
-     * GRTubeYou: put the channel's tabs between the hero and the sort options.
-     *
-     * <p>That order is the one the page reads in: who this is, then what parts of it there are,
-     * then how to arrange the part you are looking at. Sort sits below the tabs because the sort
-     * options belong to whichever tab is open - a channel's Playlists tab has no «Latest/ Popular/»r
-     * and showing them there would be offering a choice that cannot be made.
-     */
-    protected void addTabsRow(ChannelPillsCallback callback) {
-        mChannelTabsCallback = callback;
-        insertHeaderRows();
-    }
-
-    /**
      * GRTubeYou: index of the first content row, counting the rows that are not content.
      *
      * <p>Everything that positions the fragment has to account for the hero, and forgetting to is
      * how a row ends up unscrollable or the first video skipped. One method, used everywhere.
+     *
+     * <p>TWO ROWS AND NOT FOUR. The tabs and the filters used to be rows of their own, on top of the
+     * search and the hero, and a row in a rows fragment is a screen tall - so the page needed four
+     * screens to show a name, a tab bar and three words. They are inside the hero now
+     * ({@code ChannelHeroCallback.tabs} and {@code .filters}), which is why the counters below are
+     * the only two there are.
      */
     protected int getFirstContentIndex() {
         int index = 0;
         if (mChannelHeaderCallback != null) index++;
         if (mChannelHeroCallback != null) index++;
-        if (mChannelTabsCallback != null) index++;
-        if (mChannelSortCallback != null) index++;
         return index;
     }
 
@@ -174,6 +152,24 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
     }
 
     /**
+    /**
+     * GRTubeYou: how tall one grid row is, in pixels, derived from the card rather than guessed.
+     *
+     * <p>Same two numbers the column count is derived from, through the same helper, so the row and
+     * the cards inside it cannot disagree - which is the disagreement that let rows draw over each
+     * other. One grid line plus the vertical spacing between two of them.
+     */
+    private int getGridRowHeightPx(Context context, int cardWidthResId) {
+        float cardScale = MainUIData.instance(context).getVideoGridScale();
+
+        Pair<Integer, Integer> card = GridFragmentHelper.getCardDimensPx(
+                context, cardWidthResId, R.dimen.card_height, cardScale);
+
+        int spacing = context.getResources().getDimensionPixelSize(R.dimen.grid_item_vertical_spacing);
+
+        return card.second + spacing;
+    }
+
     /**
      * GRTubeYou: the card width the content rows are divided by, or 0 for horizontal strips.
      *
@@ -215,7 +211,24 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
             // GRTubeYou: the grid. Built here rather than in the subclass because the column count
             // needs this fragment's context and the user's grid scale setting, and both are only
             // available once the fragment exists.
-            VerticalGridPresenter gridPresenter = new CustomVerticalGridPresenter();
+            //
+            // THE LAYOUT IS PASSED IN, and that is the fix for the channel page's rows drawing on
+            // top of each other. Leanback's own lb_vertical_grid.xml says layout_height=
+            // "match_parent" and sets no lb:rowHeight, so GridLayoutManager measures the row
+            // EXACTLY - measured at 102px on the emulator - while the cards inside it are 461px.
+            // The horizontal rows do not have this problem because lb_list_row.xml declares
+            // lb:rowHeight="wrap_content", and VerticalGridView has no equivalent attribute, so the
+            // only way to give it one is to hand the presenter a layout that says so. See
+            // lb_vertical_grid_row.xml, which is otherwise identical to the library's.
+            //
+            // R.id.row_content is not a free choice. RowsSupportFragment.onViewCreated calls
+            // getVerticalGridView().setItemAlignmentViewId(R.id.row_content), and RowPresenter's
+            // javadoc requires subclasses to use that id for "the widget that will be aligned". The
+            // library's own lb_vertical_grid.xml carries browse_grid instead, so following it left
+            // the rows fragment with no anchor and each grid painted at its own offset - the video
+            // row drew from y=371 while its own container ended at y=489, over the header.
+            VerticalGridPresenter gridPresenter = new CustomVerticalGridPresenter(
+                    R.layout.lb_vertical_grid_row, R.id.row_content);
 
             float cardScale = MainUIData.instance(requireContext()).getVideoGridScale();
 
@@ -224,7 +237,8 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
             gridPresenter.enableChildRoundedCorners(
                     getMainUIData().isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS));
 
-            presenterSelector.addClassPresenter(ListRow.class, new VerticalGridRowPresenter(gridPresenter));
+            presenterSelector.addClassPresenter(ListRow.class,
+                    new VerticalGridRowPresenter(gridPresenter, getGridRowHeightPx(requireContext(), gridCardWidthResId)));
         } else {
             mRowPresenter = new CustomListRowPresenter();
             mRowPresenter.enableChildRoundedCorners(getMainUIData().isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS));
@@ -235,9 +249,10 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
         // GRTubeYou: registered unconditionally so the hero can be added at any time, including
         // after the first content row has loaded.
         presenterSelector.addClassPresenter(ChannelHeroCallback.class, new ChannelHeroPresenter());
-        // GRTubeYou: same reasoning - registered unconditionally so the sort row can arrive after
-        // the first content row has already loaded, which is when the options turn up.
-        presenterSelector.addClassPresenter(ChannelPillsCallback.class, new ChannelPillsPresenter());
+        // GRTubeYou: ChannelPillsPresenter is GONE. The tabs and the filters were separate rows, and
+        // a row here is a screen tall, so four screens stood between the search bar and the first
+        // video. They are drawn by the hero presenter now (ChannelPills), which also means there is
+        // no class to register for them.
 
         mRowsAdapter = new ArrayObjectAdapter(presenterSelector);
         setAdapter(mRowsAdapter);
@@ -262,11 +277,10 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
 
         removeHeaderRow(ChannelHeaderCallback.class);
         removeHeaderRow(ChannelHeroCallback.class);
-        removeHeaderRow(ChannelPillsCallback.class);
 
-        // One counter, not a hardcoded index per row. With three non-content rows the "insert at
-        // index 1 if the header exists" arithmetic was three chances to be wrong, and the order
-        // below is the order the user sees, not the order the methods happened to be called in.
+        // One counter, not a hardcoded index per row. The "insert at index 1 if the header exists"
+        // arithmetic was one chance to be wrong per row, and the order below is the order the user
+        // sees, not the order the methods happened to be called in.
         int index = 0;
 
         if (mChannelHeaderCallback != null) {
@@ -274,15 +288,7 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
         }
 
         if (mChannelHeroCallback != null) {
-            mRowsAdapter.add(index++, mChannelHeroCallback);
-        }
-
-        if (mChannelTabsCallback != null) {
-            mRowsAdapter.add(index++, mChannelTabsCallback);
-        }
-
-        if (mChannelSortCallback != null) {
-            mRowsAdapter.add(index, mChannelSortCallback);
+            mRowsAdapter.add(index, mChannelHeroCallback);
         }
     }
 

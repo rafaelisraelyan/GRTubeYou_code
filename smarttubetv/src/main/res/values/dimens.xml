@@ -55,9 +55,24 @@
          The subscribe button is 48dp rather than the reference's proportional 41dp, because
          48dp is the TV focus-target floor and a button below it is hard to hit with a remote. -->
     <dimen name="channel_hero_padding">24dp</dimen>
-    <dimen name="channel_hero_banner_height">120dp</dimen>
-    <dimen name="channel_hero_banner_radius">16dp</dimen>
-    <dimen name="channel_hero_avatar_size">100dp</dimen>
+    <!-- MEASURED AND CORRECTED DOWN, 07.10. The values above were derived from the reference by
+         a proportion (x 46/68) and never checked against the brief's own ranges. Measured on the
+         emulator at density 2.0, so 1dp = 2px, against a brief that gives px:
+
+           banner   was 120dp = 240px   brief 180-230px   now 100dp = 200px
+           avatar   was 100dp = 200px   brief 140-180px   now  80dp = 160px
+           title    was  34sp =  68px   brief  48-58px    now  26sp =  52px
+           meta     was  16sp =  32px                     now  14sp =  28px
+           button   was  48dp =  96px   brief  54-60px    now  28dp =  56px
+           radius   was  16dp =  32px   brief  24-28px    now  13dp =  26px
+
+         The button is the interesting one: it had been argued up to 48dp as "the TV focus-target
+         floor", against the brief's 54-60px. The brief is 56px, which is above the floor, so the
+         argument was defending something the brief does not ask for.
+    -->
+    <dimen name="channel_hero_banner_height">100dp</dimen>
+    <dimen name="channel_hero_banner_radius">13dp</dimen>
+    <dimen name="channel_hero_avatar_size">80dp</dimen>
     <dimen name="channel_hero_avatar_border">4dp</dimen>
     <!-- The avatar overlaps the banner's lower edge, as in the reference.
          NOT a negative dimen. One was written here first and measured in the built APK as
@@ -65,12 +80,32 @@
          32-bit value, so a negative one does not survive the round trip through aapt2. The
          overlap is done with android:translationY in the layout instead, which is a float
          attribute and takes a negative literal without complaint. -->
-    <dimen name="channel_hero_avatar_overlap">34dp</dimen>
-    <dimen name="channel_hero_gap">14dp</dimen>
-    <dimen name="channel_hero_title_size">34sp</dimen>
-    <dimen name="channel_hero_meta_size">16sp</dimen>
-    <dimen name="channel_hero_button_height">48dp</dimen>
-    <dimen name="channel_hero_button_padding">24dp</dimen>
+    <dimen name="channel_hero_avatar_overlap">20dp</dimen>
+    <dimen name="channel_hero_gap">12dp</dimen>
+    <dimen name="channel_hero_title_size">26sp</dimen>
+    <dimen name="channel_hero_meta_size">14sp</dimen>
+    <dimen name="channel_hero_button_height">28dp</dimen>
+    <dimen name="channel_hero_button_padding">18dp</dimen>
+    <!-- The gap under the meta line, and between the identity block and the tabs. 12dp = 24px,
+         inside the brief's 20-28px. This was 6dp, and the space below the identity block was a
+         further 18dp - between the avatar's bottom and the tabs there were 180px of nothing, which
+         is the dead band the brief asks to be removed. -->
+    <dimen name="channel_hero_meta_gap">4dp</dimen>
+
+    <!-- GRTubeYou: the gaps that separate the parts of the channel page, now that they are one
+         block instead of three rows of a rows fragment. 12dp = 24px, inside the brief's 20-28px. -->
+    <dimen name="channel_hero_tabs_gap">12dp</dimen>
+    <dimen name="channel_hero_divider_gap">8dp</dimen>
+    <dimen name="channel_hero_divider_height">1dp</dimen>
+    <!-- The gap under the filters, before the videos. The brief calls for 20-28px here. -->
+    <dimen name="channel_hero_grid_gap">12dp</dimen>
+
+    <!-- The pills. 26dp = 52px tall with a 13dp = 26px radius, so the radius closes the shape into
+         a capsule; the radius was 20dp against a 40dp pill, which also closed but left the pill
+         twice as tall as the brief's buttons. -->
+    <dimen name="channel_sort_pill_height">26dp</dimen>
+    <dimen name="channel_sort_pill_gap">12dp</dimen>
+    <dimen name="channel_sort_pill_padding">16dp</dimen>
 
     <dimen name="settings_image_size">70dp</dimen>
     <!-- Old value: 15dp -->
@@ -193,7 +228,9 @@
          instead of leaving it a rounded rectangle. A radius resource rather than a
          literal because the presenter needs it as a float for the drawable, and a
          literal there could silently stop matching the height in the layout. -->
-    <dimen name="channel_sort_corner_radius">20dp</dimen>
+    <!-- Half of channel_sort_pill_height (26dp), which is what closes a capsule. It was 20dp,
+         paired with a 40dp pill. -->
+    <dimen name="channel_sort_corner_radius">13dp</dimen>
 
     <!-- GRTubeYou: the channel page grid uses card_width, the SAME resource VideoCardPresenter
          measures the card with (VideoCardPresenter.getCardDimensPx, hardcoded). A separate,

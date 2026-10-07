@@ -51,8 +51,8 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:translationY="-34dp"
-        android:paddingBottom="34dp">
+        android:translationY="-20dp"
+        android:paddingBottom="20dp">
 
         <!-- Circular, and clipped in ChannelHeroPresenter the same way the channel pill's avatar
              is clipped: a fixed box plus an oval outline. minSdk is 21, which is where
@@ -98,9 +98,9 @@
                 android:layout_height="wrap_content"
                 android:singleLine="true"
                 android:ellipsize="end"
-                android:layout_marginTop="6dp"
+                android:layout_marginTop="@dimen/channel_hero_meta_gap"
                 android:textSize="@dimen/channel_hero_meta_size"
-                android:textColor="@color/white_50"/>
+                android:textColor="@color/channel_hero_meta"/>
         </LinearLayout>
 
         <!-- The one interactive element here. Height is the 48dp focus-target floor, not the
@@ -119,4 +119,52 @@
             android:focusable="true"
             android:focusableInTouchMode="true"/>
     </LinearLayout>
+
+    <!--
+      GRTubeYou: the tabs and the sort options, INSIDE the hero rather than in rows of their own.
+
+      They used to be two more rows of the rows fragment, and a row there is a screen tall. Three
+      rows above the videos meant the hero itself was pushed off the screen, which is what the
+      screenshot after beta24 showed: the tabs at the top, the filters in the view tree but not on
+      the screen, and black dead space down to the grid.
+
+      The order is the order the page reads in: who this is, then what parts of it there are, then
+      how to arrange the part you are looking at. Sort sits below the tabs because the sort options
+      belong to whichever tab is open - a channel's Playlists tab has no "Latest/Popular/Oldest" and
+      offering them there would be a choice that cannot be made.
+
+      NO horizontal padding on either container: the root already has channel_hero_padding, and
+      giving it a second time is how the pills ended up indented past the avatar.
+
+      Both start GONE and are shown by ChannelPills.bind(), which hides them again when the channel
+      has none - a row of blanks is a band of dead space, not a neutral element.
+    -->
+    <LinearLayout
+        android:id="@+id/channel_tabs_container"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_marginTop="@dimen/channel_hero_tabs_gap"
+        android:visibility="gone"/>
+
+    <!-- The rule under the tabs. Hidden with the filters it belongs to: a divider with nothing under
+         it reads as a separator for a row that is missing. -->
+    <View
+        android:id="@+id/channel_hero_divider"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/channel_hero_divider_height"
+        android:layout_marginTop="@dimen/channel_hero_divider_gap"
+        android:layout_marginBottom="@dimen/channel_hero_divider_gap"
+        android:background="@color/channel_sort_unselected_bg"
+        android:importantForAccessibility="no"
+        android:visibility="gone"/>
+
+    <LinearLayout
+        android:id="@+id/channel_filters_container"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:visibility="gone"/>
 </LinearLayout>
