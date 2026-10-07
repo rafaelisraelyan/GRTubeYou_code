@@ -136,7 +136,7 @@ public class ChannelFragment extends MultipleRowsFragment implements ChannelView
      */
     @Override
     protected int getContentCardWidthResId() {
-        return R.dimen.channel_grid_card_width;
+        return R.dimen.card_width;
     }
 
     /**
