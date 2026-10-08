@@ -267,6 +267,7 @@ public class ChannelFragment extends Fragment implements ChannelView {
     private ChannelHeroCallback createHeroRow() {
         ChannelHeroCallback hero = new ChannelHeroCallback();
         hero.channel = mChannelPresenter.getChannel();
+        hero.header = mChannelPresenter.getChannelHeader();
         hero.onSubscribeClicked = this::onHeroSubscribeClicked;
         hero.tabs = createTabPills();
         hero.filters = createSortPills();
@@ -443,6 +444,14 @@ public class ChannelFragment extends Fragment implements ChannelView {
 
     @Override
     public void onChannelTabsChanged() {
+        mountHero();
+    }
+
+    @Override
+    public void onChannelHeaderChanged() {
+        // Same one call as the tabs and the sort options: the hero is one row, and mountHero
+        // re-binds it in place rather than rebuilding the zone, so the banner arriving a moment
+        // after the name does not move anything that was already on screen.
         mountHero();
     }
 

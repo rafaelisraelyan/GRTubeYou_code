@@ -26,4 +26,14 @@ public interface ChannelView {
      * show tabs from the moment of the call while the presenter had already moved on.
      */
     void onChannelTabsChanged();
+
+    /**
+     * GRTubeYou: the channel's own header has arrived - banner, name, counts, description, links.
+     *
+     * <p>No arguments, for the same reason {@link #onChannelTabsChanged()} has none: the view reads
+     * what it needs from the presenter, so a list the presenter has already replaced cannot be drawn
+     * against. Passing the header as an argument would allow exactly that - a banner from the
+     * previous channel arriving after the page had moved on to the next one.
+     */
+    void onChannelHeaderChanged();
 }

@@ -15,6 +15,7 @@ import androidx.leanback.widget.Row;
 import androidx.leanback.widget.RowPresenter;
 
 import com.bumptech.glide.Glide;
+import com.liskovsoft.mediaserviceinterfaces.data.ChannelHeader;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.tv.R;
@@ -55,6 +56,15 @@ public class ChannelHeroPresenter extends RowPresenter {
      */
     public static class ChannelHeroCallback extends Row {
         public Video channel;
+        /**
+         * GRTubeYou: what the channel says about itself, from the web client's channel header.
+         *
+         * <p>Nullable, and null for the first moments of the page - it arrives on its own request,
+         * after the videos. Null means "keep what the search card already gave us": the name and the
+         * counts are on there, so the heading reads correctly before the banner lands, and a header
+         * that never arrives costs the banner, the description and the links rather than the page.
+         */
+        public ChannelHeader header;
         public OnSubscribeClicked onSubscribeClicked;
 
         /**
@@ -122,13 +132,19 @@ public class ChannelHeroPresenter extends RowPresenter {
         ImageView avatar = root.findViewById(R.id.channel_hero_avatar);
         TextView title = root.findViewById(R.id.channel_hero_title);
         TextView meta = root.findViewById(R.id.channel_hero_meta);
+        TextView description = root.findViewById(R.id.channel_hero_description);
+        TextView links = root.findViewById(R.id.channel_hero_links);
         TextView subscribe = root.findViewById(R.id.channel_hero_subscribe);
 
-        String name = resolveName(channel);
+        ChannelHeader header = hero.header;
+        String name = resolveName(channel, header);
 
-        bindAvatar(context, avatar, channel);
+        bindBanner(context, root.findViewById(R.id.channel_hero_banner), header);
+        bindAvatar(context, avatar, channel, header);
         bindTitle(title, name);
-        bindMeta(meta, channel, name);
+        bindMeta(meta, channel, header, name);
+        bindDescription(description, header);
+        bindLinks(links, header);
         bindSubscribe(subscribe, channel, hero);
 
         // GRTubeYou: the tabs and the filters, in the same row as the hero. bind() hides a
@@ -153,9 +169,23 @@ public class ChannelHeroPresenter extends RowPresenter {
         View root = viewHolder.view;
 
         // Drop the bitmap reference so the decoder can have the memory back. A channel page is
-        // left and re-entered often, and this is the one large image on it.
+        // left and re-entered often, and these are the two large images on it.
         ImageView avatar = root.findViewById(R.id.channel_hero_avatar);
         avatar.setImageDrawable(null);
+
+        // The banner goes too, and it matters more: it is the widest image on the page, and a
+        // holder reused for another channel would otherwise keep showing the old one until its
+        // own request landed.
+        ImageView banner = root.findViewById(R.id.channel_hero_banner);
+        banner.setImageDrawable(null);
+
+        TextView description = root.findViewById(R.id.channel_hero_description);
+        description.setText("");
+        description.setVisibility(View.GONE);
+
+        TextView links = root.findViewById(R.id.channel_hero_links);
+        links.setText("");
+        links.setVisibility(View.GONE);
 
         TextView subscribe = root.findViewById(R.id.channel_hero_subscribe);
         subscribe.setOnClickListener(null);
@@ -168,17 +198,91 @@ public class ChannelHeroPresenter extends RowPresenter {
         ((LinearLayout) root.findViewById(R.id.channel_filters_container)).removeAllViews();
     }
 
-    private void bindAvatar(Context context, ImageView avatar, Video channel) {
+    /**
+     * GRTubeYou: the channel's banner.
+     *
+     * <p>Cleared before loading, because this view is reused across channels: leaving the previous
+     * channel's banner on screen while the next one downloads would show one creator's artwork over
+     * another's name. The placeholder drawable underneath is what shows in the meantime, and it is
+     * what a channel with no banner shows for good.
+     */
+    private void bindBanner(Context context, ImageView banner, ChannelHeader header) {
+        banner.setImageDrawable(null);
+
+        if (header == null || header.getBannerUrl() == null) {
+            return;
+        }
+
+        Glide.with(context)
+                .load(header.getBannerUrl())
+                .apply(ViewUtil.glideOptions())
+                .into(banner);
+    }
+
+    /**
+     * GRTubeYou: the description line, or nothing.
+     *
+     * <p>Hidden rather than left blank. An empty row on screen reads as a row whose text failed to
+     * arrive, which is a different and wrong thing to tell the viewer.
+     */
+    private void bindDescription(TextView view, ChannelHeader header) {
+        bindOptionalLine(view, header != null ? header.getDescription() : null);
+    }
+
+    /**
+     * GRTubeYou: the links line - the first link, then the suffix about the rest.
+     *
+     * <p>Shown only when there is at least a link. The suffix alone is not enough to draw a row:
+     * "and 3 more links" with nothing before it would be a line about links that are not shown.
+     *
+     * <p>Not focusable and not clickable yet. The addresses are on there to be read; opening them
+     * needs a real navigation and a browser, and a link that cannot be followed is worse than a
+     * line of text - so this is deliberately text for now.
+     */
+    private void bindLinks(TextView view, ChannelHeader header) {
+        String text = null;
+
+        if (header != null && header.getFirstLink() != null) {
+            String link = header.getFirstLink().trim();
+            String suffix = header.getLinksSuffix();
+
+            text = suffix != null && !suffix.trim().isEmpty()
+                    ? link + "  ·  " + suffix.trim()
+                    : link;
+        }
+
+        bindOptionalLine(view, text);
+    }
+
+    private void bindOptionalLine(TextView view, String text) {
+        if (text == null || text.trim().isEmpty()) {
+            view.setVisibility(View.GONE);
+            return;
+        }
+
+        view.setText(text.trim());
+        view.setVisibility(View.VISIBLE);
+    }
+
+    private void bindAvatar(Context context, ImageView avatar, Video channel, ChannelHeader header) {
+        // GRTubeYou: the header's own avatar when it arrived, and the search card's otherwise.
+        // The header is the better source - it is the largest the response offers - but it lands on a
+        // later request, so the card's smaller one holds the place until then rather than the avatar
+        // appearing late.
+        String url = header != null && header.getAvatarUrl() != null
+                ? header.getAvatarUrl()
+                : channel != null ? channel.cardImageUrl : null;
+
         // The ring behind the picture is what separates it from the banner; without a picture the
         // ring alone would look like a loading state, so it goes too.
-        if (channel == null || channel.cardImageUrl == null) {
+        if (url == null) {
             avatar.setVisibility(View.GONE);
             return;
         }
 
         avatar.setVisibility(View.VISIBLE);
         Glide.with(context)
-                .load(channel.cardImageUrl)
+                .load(url)
                 .apply(ViewUtil.glideOptions())
                 .into(avatar);
     }
@@ -202,7 +306,13 @@ public class ChannelHeroPresenter extends RowPresenter {
      * the channel's name would be worse than showing nothing - so those fall back to author, which
      * is what this method used before.
      */
-    private String resolveName(Video channel) {
+    private String resolveName(Video channel, ChannelHeader header) {
+        // GRTubeYou: the header's own name first. It is the authoritative one - it comes from the
+        // channel's page rather than from whatever a search card happened to say about it.
+        if (header != null && header.getName() != null && !header.getName().trim().isEmpty()) {
+            return header.getName().trim();
+        }
+
         if (channel == null) {
             return null;
         }
@@ -240,28 +350,37 @@ public class ChannelHeroPresenter extends RowPresenter {
      * <p>The fallback keeps the old assembly for a channel whose card carried no second line, and the
      * equality check is the guard against the duplicate returning by that route.
      */
-    private void bindMeta(TextView meta, Video channel, String name) {
+    private void bindMeta(TextView meta, Video channel, ChannelHeader header, String name) {
         String text = null;
 
-        if (channel != null) {
-            CharSequence byline = channel.getSecondTitleFull();
+        // GRTubeYou: the header's own line first, because it is the only source that has all three
+        // parts. The search card's byline carries the handle and the subscriber count but not the
+        // video count, and the reference shows "@handle • N подписчиков • N видео".
+        if (header != null) {
+            text = header.getMetadataLine();
+        }
 
-            if (byline != null && !byline.toString().trim().isEmpty()) {
-                text = byline.toString().trim();
+        if (text == null || text.trim().isEmpty()) {
+            if (channel != null) {
+                CharSequence byline = channel.getSecondTitleFull();
+
+                if (byline != null && !byline.toString().trim().isEmpty()) {
+                    text = byline.toString().trim();
+                }
             }
         }
 
-        if (text == null || Helpers.equals(text, name)) {
+        if (text == null || Helpers.equals(text.trim(), name)) {
             text = assembleMeta(channel);
         }
 
-        if (text == null || Helpers.equals(text, name)) {
+        if (text == null || Helpers.equals(text.trim(), name)) {
             meta.setVisibility(View.GONE);
             return;
         }
 
         meta.setVisibility(View.VISIBLE);
-        meta.setText(text);
+        meta.setText(text.trim());
     }
 
     /**

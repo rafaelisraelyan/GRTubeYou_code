@@ -103,6 +103,12 @@
          is the dead band the brief asks to be removed. -->
     <dimen name="channel_hero_meta_gap">4dp</dimen>
 
+    <!-- GRTubeYou: the gap above the description and above the links. Small on purpose: every dp
+         here is taken from the content area below, which on a 540dp window is already the smallest
+         part of the page. The reference spaces these rows further, but it has a scrolling page and
+         we have a fixed header. -->
+    <dimen name="channel_hero_desc_gap">6dp</dimen>
+
     <!-- GRTubeYou: the gaps that separate the parts of the channel page, now that they are one
          block instead of three rows of a rows fragment. 12dp = 24px, inside the brief's 20-28px. -->
     <dimen name="channel_hero_tabs_gap">12dp</dimen>

@@ -23,6 +23,7 @@
   a row that is there but blank is worse than a row that is absent.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
@@ -31,15 +32,34 @@
     android:paddingBottom="@dimen/channel_hero_gap"
     android:focusable="false">
 
-    <!-- The banner. A surface, not an image, because no channel banner is available yet.
-         When parsing starts, this view is where the image goes; the height, the radius and the
-         shape of the block around it do not have to change. -->
-    <View
+    <!-- The banner. An ImageView now, because the web client's channel header carries one -
+         measured on a live response, six widths from 1060 to 2560, already cropped by YouTube.
+         It keeps the same drawable as its background: when no banner arrives, or it fails, the
+         placeholder surface is what shows, and a channel with no banner looks like the flat block
+         rather than a hole.
+         centerCrop, not fitCenter: the source is much wider than this box and the crop YouTube
+         chose for it is the crop we want, so filling and cropping is what preserves it. -->
+    <ImageView
         android:id="@+id/channel_hero_banner"
         android:layout_width="match_parent"
         android:layout_height="@dimen/channel_hero_banner_height"
+        android:scaleType="centerCrop"
         android:background="@drawable/channel_hero_banner"
-        android:importantForAccessibility="no"/>
+        android:importantForAccessibility="no"
+        tools:ignore="ContentDescription"/>
+
+    <!--
+      GRTubeYou: the description and the links are NOT here.
+
+      They were first added as children of this root, which put them full width under the banner and
+      above the avatar - measured on the emulator, description at x=48 while the name sits at x=232,
+      so the two lines read as belonging to the banner rather than to the channel. The reference puts
+      them in the left column under the counts, and so does this: they are declared inside the
+      identity column further down.
+
+      Kept as a note rather than deleted, because the mistake is the obvious one and the reason these
+      two rows look where they do is not visible from the XML alone.
+    -->
 
     <!-- The identity row sits ON the banner's lower edge rather than below it.
          translationY is a negative LITERAL on purpose: a negative dimen resource does not survive
@@ -76,7 +96,15 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:layout_marginStart="@dimen/channel_hero_gap"
-            android:layout_marginEnd="@dimen/channel_hero_gap">
+            android:layout_marginEnd="@dimen/channel_hero_gap"
+            android:gravity="center_vertical">
+
+            <!--
+              GRTubeYou: the description and the links live in the identity column, under the
+              counts, not beside them. That is where the reference puts them - the left column of
+              its three-column grid - and putting them here is what keeps them aligned with the
+              name instead of starting to the right of the avatar.
+            -->
 
             <!-- singleLine + ellipsize, and 0dp width inside this column, so a long name ends in
                  an ellipsis INSIDE the column instead of pushing the button off the screen. -->
@@ -101,6 +129,45 @@
                 android:layout_marginTop="@dimen/channel_hero_meta_gap"
                 android:textSize="@dimen/channel_hero_meta_size"
                 android:textColor="@color/channel_hero_meta"/>
+
+            <!--
+              GRTubeYou: the description and the links, in this column and under the counts, which is
+              where the reference has them - the left column of its three-column grid. Being here is
+              what aligns them with the channel's name instead of letting them run the full width of
+              the page under the banner.
+
+              Both come from the web client's channel header and both are optional, so both start GONE
+              and are shown only when they carry text.
+
+              One line each with an ellipsis, which is also a height decision rather than only a
+              visual one: the header's height is what the content area below it gets, and on a 540dp
+              window that area is already the smallest part of the page.
+            -->
+            <TextView
+                android:id="@+id/channel_hero_description"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:layout_marginTop="@dimen/channel_hero_desc_gap"
+                android:textSize="@dimen/channel_hero_meta_size"
+                android:textColor="@color/channel_hero_meta"
+                android:visibility="gone"
+                tools:visibility="visible"
+                tools:text="SUBSCRIBE FOR A COOKIE! New MrBeast video"/>
+
+            <TextView
+                android:id="@+id/channel_hero_links"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:layout_marginTop="@dimen/channel_hero_desc_gap"
+                android:textSize="@dimen/channel_hero_meta_size"
+                android:textColor="@color/channel_hero_links"
+                android:visibility="gone"
+                tools:visibility="visible"
+                tools:text="themostdangerousgames.com  ·  and 3 more links"/>
         </LinearLayout>
 
         <!-- The one interactive element here. Height is the 48dp focus-target floor, not the

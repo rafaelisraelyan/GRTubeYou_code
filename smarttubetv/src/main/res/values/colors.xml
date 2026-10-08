@@ -141,6 +141,11 @@
          It was @color/white_50, which on black reads as half-faded rather than as a dimmer white. -->
     <color name="channel_hero_meta">#B3FFFFFF</color>
 
+    <!-- GRTubeYou: the channel's links row. Brighter than the description above it, because in the
+         reference it is the one line on the page a viewer would want to read as something they could
+         follow - and because it is the only row here that is not body text. -->
+    <color name="channel_hero_links">#8AB4F8</color>
+
     <!-- GRTubeYou: the channel's sections. Plain text with a rule under the active one, as in the
          reference - they were being drawn as filled chips, which is what the sort options look like
          and not what these look like. -->

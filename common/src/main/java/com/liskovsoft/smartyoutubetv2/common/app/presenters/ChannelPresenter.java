@@ -3,6 +3,7 @@ package com.liskovsoft.smartyoutubetv2.common.app.presenters;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
+import com.liskovsoft.mediaserviceinterfaces.data.ChannelHeader;
 import com.liskovsoft.mediaserviceinterfaces.data.ChannelTab;
 import com.liskovsoft.mediaserviceinterfaces.MediaItemService;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
@@ -56,6 +57,14 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
     private final List<ChannelTab> mChannelTabs = new ArrayList<>();
     private int mSelectedTabIndex = -1;
     private Disposable mTabsAction;
+    /**
+     * GRTubeYou: what the channel says about itself. Null until the web-side header request lands,
+     * and null for good on a channel whose response carried none - the hero then falls back to what
+     * the search card already gave it.
+     */
+    private ChannelHeader mChannelHeader;
+    /** GRTubeYou: the in-flight header request, so a second channel cancels the first. */
+    private Disposable mHeaderAction;
     private Video mChannel;
 
     private interface OnChannelId {
@@ -106,6 +115,7 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
         // can, and it said channel_sort_container 0 and channel_hero_title 1.
         loadChannelTabs();
         loadSortingOptions();
+        loadChannelHeader();
     }
 
     @Override
@@ -186,6 +196,11 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
 
         mChannelId = channelId;
 
+        // GRTubeYou: the header belongs to a channel, so it cannot outlive the switch. Left in
+        // place it would paint the previous channel's banner and description over the new one
+        // for as long as the new request took.
+        mChannelHeader = null;
+
         if (getView() != null) {
             getView().clear();
             updateRows(obtainChannelObservable(channelId));
@@ -256,12 +271,26 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
         return mChannel;
     }
 
+    /**
+     * GRTubeYou: what the channel says about itself, or null if that has not arrived (or never will).
+     *
+     * <p>Nullable on purpose rather than an empty object: the hero treats "no header" and "a header
+     * with nothing in it" differently - the first keeps the name the search card supplied, and only
+     * the second hides rows.
+     */
+    public ChannelHeader getChannelHeader() {
+        return mChannelHeader;
+    }
+
     public void setChannel(Video channel) {
         mChannel = channel;
     }
 
     private void disposeActions() {
-        RxHelper.disposeActions(mUpdateAction, mScrollAction, mSortingAction, mSubscribeAction, mTabsAction);
+        // mHeaderAction is here so that switching channel or tab abandons a header still in flight rather
+        // than letting it land on a page it has nothing to do with. The channelId check inside
+        // loadChannelHeader catches that too; this avoids spending the request at all.
+        RxHelper.disposeActions(mUpdateAction, mScrollAction, mSortingAction, mSubscribeAction, mTabsAction, mHeaderAction);
         getServiceManager().disposeActions();
         mSortIdx = 0;
         mBrowseProcessor.dispose();
@@ -485,6 +514,51 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
      * <p>A failure leaves the list empty and the page simply has no tab row, which is what it did
      * before this existed. Sorting and the videos do not depend on it.
      */
+    /**
+     * GRTubeYou: fetch what the channel says about itself.
+     *
+     * <p>A separate request from the videos and from the tabs, and all three are needed: the tv
+     * client's response carries neither the tab layer nor a channel header, so both of those come
+     * from the web client, and the videos still have to come from the tv client to look the way this
+     * app expects. The header is not merged into the tabs call even though both fetch the same
+     * response, because they are wanted at different moments and one failing must not blank the other.
+     *
+     * <p>A failure leaves the previous header in place, which for a channel opened from search is
+     * nothing at all - the hero then keeps the name and counts it already had from the search card.
+     * That is the right failure: a banner that never loaded should not also cost the channel its name.
+     */
+    private void loadChannelHeader() {
+        // getChannelId(), not the field, for the reason spelled out in loadChannelTabs().
+        String channelId = getChannelId();
+
+        if (channelId == null) {
+            return;
+        }
+
+        RxHelper.disposeActions(mHeaderAction);
+        mHeaderAction = getContentService().getChannelHeaderObserve(channelId).subscribe(
+                header -> {
+                    if (!TextUtils.equals(channelId, getChannelId())) {
+                        return;
+                    }
+
+                    // Null means the response had no header we recognise. Keeping whatever we had
+                    // is deliberate: replacing a working heading with a blank one would be a
+                    // visible regression caused by a field that was never there.
+                    if (header == null || header.isEmpty()) {
+                        return;
+                    }
+
+                    mChannelHeader = header;
+
+                    if (getView() != null) {
+                        getView().onChannelHeaderChanged();
+                    }
+                },
+                error -> Log.e(TAG, "loadChannelHeader error: %s", error.getMessage())
+        );
+    }
+
     private void loadChannelTabs() {
         // getChannelId(), not the field: it falls back to the channel the rows gave us,
         // which is the only source of an id on the route where the page is opened from
