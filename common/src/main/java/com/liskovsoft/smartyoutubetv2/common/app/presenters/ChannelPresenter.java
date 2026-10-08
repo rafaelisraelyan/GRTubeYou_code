@@ -514,7 +514,15 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
                         }
                     }
 
-                    mSelectedTabIndex = -1;
+                    // GRTubeYou: the first tab is the open one, not "none".
+                    //
+                    // It was -1 here, which is true and useless: it said "nothing is selected", and
+                    // the view then drew every section in the inactive colour with no rule under any
+                    // of them - measured on the emulator, six grey labels and nothing lit. Which tab
+                    // is open is knowable without asking anyone: the content on screen came from
+                    // getChannelObserve(channelId) with NO params, and that is precisely what tab
+                    // zero asks for. So zero is not a guess, it is the request already in flight.
+                    mSelectedTabIndex = mChannelTabs.isEmpty() ? -1 : 0;
 
                     if (getView() != null) {
                         getView().onChannelTabsChanged();

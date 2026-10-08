@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  GRTubeYou: the rule under the open channel section.
+
+  Built as a layer-list rather than in code, because a rule that has to span the label's full width
+  cannot be a compound drawable: a GradientDrawable with no intrinsic size draws nothing, and one
+  with an intrinsic size is a fixed length that would not line up with labels of different widths.
+  A layer-list item with android:gravity="bottom" spans the background's own width, which is the
+  label - so the rule is exactly as wide as the word above it, as in the reference.
+
+  The item's android:height is required. Without it the layer takes the shape's intrinsic height,
+  and a shape with only a fill and no declared size has none - that is why the first attempt drew
+  nothing at all and the open tab came out white with no line under it.
+
+  LayerDrawable.addLayer(Drawable, LayoutParams) does not exist in the Android version this app
+  targets, which is why the layer is declared here instead of assembled in ChannelPills.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:gravity="bottom"
+        android:height="@dimen/channel_tab_rule_height">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/channel_tab_rule" />
+        </shape>
+    </item>
+</layer-list>

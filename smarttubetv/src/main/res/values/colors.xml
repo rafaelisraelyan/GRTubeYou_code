@@ -140,6 +140,15 @@
     <!-- GRTubeYou: the hero's secondary line. The brief asks for 65-80% brightness; this is 70%.
          It was @color/white_50, which on black reads as half-faded rather than as a dimmer white. -->
     <color name="channel_hero_meta">#B3FFFFFF</color>
+
+    <!-- GRTubeYou: the channel's sections. Plain text with a rule under the active one, as in the
+         reference - they were being drawn as filled chips, which is what the sort options look like
+         and not what these look like. -->
+    <color name="channel_tab_active_text">#F7F7F7</color>
+    <color name="channel_tab_inactive_text">#AEB1B7</color>
+    <color name="channel_tab_bg">#00000000</color>
+    <color name="channel_tab_rule">#FFFFFFFF</color>
+    <color name="channel_tab_divider">#1FFFFFFF</color>
     <color name="channel_hero_subscribe">#F4F4F4</color>
     <color name="channel_hero_subscribe_text">#111111</color>
     <color name="channel_hero_subscribed_bg">#2A2D31</color>

@@ -118,6 +118,19 @@
     <dimen name="channel_sort_pill_gap">12dp</dimen>
     <dimen name="channel_sort_pill_padding">16dp</dimen>
 
+    <!-- GRTubeYou: the channel's sections, as text rather than chips. The reference is a 1680px page
+         with 26px labels and a 46px gap; our viewport is 960dp, which is narrower than every
+         breakpoint in that stylesheet, so the 21px size from its narrowest breakpoint is what fits
+         here. 21sp at density 2.0 is 42px.
+         The rule is 4px, the reference's, and the space reserved for it is inside the label's own
+         height so selecting a different section cannot resize the row. -->
+    <dimen name="channel_tab_text_size">21sp</dimen>
+    <dimen name="channel_tab_gap">26dp</dimen>
+    <dimen name="channel_tab_padding">4dp</dimen>
+    <dimen name="channel_tab_rule_space">8dp</dimen>
+    <dimen name="channel_tab_rule_height">2dp</dimen>
+    <dimen name="channel_tabs_top_gap">14dp</dimen>
+
     <dimen name="settings_image_size">70dp</dimen>
     <!-- Old value: 15dp -->
     <dimen name="settings_image_padding">25dp</dimen>

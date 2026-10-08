@@ -145,7 +145,7 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:layout_marginTop="@dimen/channel_hero_tabs_gap"
+        android:layout_marginTop="@dimen/channel_tabs_top_gap"
         android:visibility="gone"/>
 
     <!-- The rule under the tabs. Hidden with the filters it belongs to: a divider with nothing under
@@ -156,7 +156,7 @@
         android:layout_height="@dimen/channel_hero_divider_height"
         android:layout_marginTop="@dimen/channel_hero_divider_gap"
         android:layout_marginBottom="@dimen/channel_hero_divider_gap"
-        android:background="@color/channel_sort_unselected_bg"
+        android:background="@color/channel_tab_divider"
         android:importantForAccessibility="no"
         android:visibility="gone"/>
 

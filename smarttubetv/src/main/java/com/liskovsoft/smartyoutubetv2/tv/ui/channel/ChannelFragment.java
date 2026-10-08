@@ -406,6 +406,8 @@ public class ChannelFragment extends Fragment implements ChannelView {
         pills.titles = titles;
         pills.selectedIndex = mChannelPresenter.getSelectedTabIndex();
         pills.onPillClicked = mChannelPresenter::onChannelTabSelected;
+        // GRTubeYou: text with a rule, not a chip. See ChannelPills.Style.
+        pills.style = ChannelPills.Style.TAB;
         return pills;
     }
 

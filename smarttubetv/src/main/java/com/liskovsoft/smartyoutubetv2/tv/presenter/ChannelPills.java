@@ -7,6 +7,8 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.core.content.ContextCompat;
+
 import com.liskovsoft.smartyoutubetv2.tv.R;
 
 import java.util.List;
@@ -42,10 +44,27 @@ import java.util.List;
 public class ChannelPills {
     private static final int NO_STROKE = 0;
 
+    /**
+     * GRTubeYou: what one of these labels looks like.
+     *
+     * <p>They are not the same control, and drawing them the same was a mistake: the reference draws
+     * the channel's sections as plain text with a short white rule under the active one, and the
+     * sort options as filled chips. Rendering the sections as chips too was the single most visible
+     * way the page stopped looking like the design - and the brief asks for the underline as well,
+     * in as many words, so it was wrong twice over.
+     */
+    public enum Style {
+        /** Plain text, muted, with a short white rule under the active label. The channel's tabs. */
+        TAB,
+        /** Filled chip, light when active, dark when not. The sort options. */
+        CHIP
+    }
+
     public List<String> titles;
     /** Which pill is active. -1 means none chosen yet, which is the state before anything loads. */
     public int selectedIndex = -1;
     public OnPillClicked onPillClicked;
+    public Style style = Style.CHIP;
 
     public interface OnPillClicked {
         void onPillClicked(int index);
@@ -84,7 +103,9 @@ public class ChannelPills {
                     continue;
                 }
 
-                TextView pill = (TextView) inflater.inflate(R.layout.channel_sort_item, container, false);
+                TextView pill = (TextView) inflater.inflate(
+                        style == Style.TAB ? R.layout.channel_tab_item : R.layout.channel_sort_item,
+                        container, false);
                 pill.setText(title);
 
                 // Final, because `i` is the loop variable and cannot be closed over by a lambda,
@@ -133,8 +154,50 @@ public class ChannelPills {
      * <p>Built in code because all three states share one shape, and a selector would repeat that
      * shape three times.
      */
+    /**
+     * GRTubeYou: a channel section - plain text with a short white rule under the active one.
+     *
+     * <p>The rule is 4px and sits at the very bottom of the label, as in the reference, and it is
+     * drawn as a layer rather than as a second view so that moving between tabs cannot change the
+     * height of the row - a rule that appeared and disappeared would resize the row it sits in,
+     * which is the jump this screen is being rebuilt to stop.
+     *
+     * <p>Focus is the label turning white, and nothing else. On a chip, focus is allowed to be a
+     * visible fill because the chip has room for it; here the active label is already white, so a
+     * focus that changed nothing would make the row unreachable with a remote.
+     */
+    private void applyTabStyle(Context context, TextView pill, boolean isSelected) {
+        int textColor = context.getColor(isSelected || pill.hasFocus()
+                ? R.color.channel_tab_active_text
+                : R.color.channel_tab_inactive_text);
+
+        // GRTubeYou: the rule is a BACKGROUND layer, not a compound drawable and not a second view.
+        //
+        // A compound drawable needs an intrinsic size, and a GradientDrawable given only a colour
+        // has none (-1), so it drew nothing at all - measured on the emulator, the open tab came out
+        // white with no line under it. Giving it a fixed size instead would make the line the same
+        // length under every label, which is not what the reference draws. A second view would have
+        // worked visually and would have been wrong structurally: the row would grow by 4px on the
+        // tab that has the line and not on the others.
+        //
+        // As a background the rule is 4px at the bottom of the label, exactly as wide as the word
+        // above it, and it costs the layout nothing. The space it sits in is padding that is always
+        // there (channel_tab_item.xml), so the row is the same height whichever tab is open.
+        pill.setBackground(isSelected
+                ? ContextCompat.getDrawable(context, R.drawable.channel_tab_active)
+                : null);
+
+        pill.setTextColor(textColor);
+    }
+
     private void applyStyle(TextView pill, boolean isSelected, boolean hasFocus) {
         Context context = pill.getContext();
+
+        if (style == Style.TAB) {
+            applyTabStyle(context, pill, isSelected);
+            return;
+        }
+
         float density = context.getResources().getDisplayMetrics().density;
 
         int fill;

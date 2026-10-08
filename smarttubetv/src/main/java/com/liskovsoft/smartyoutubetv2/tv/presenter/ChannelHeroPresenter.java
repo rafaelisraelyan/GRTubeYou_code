@@ -124,9 +124,11 @@ public class ChannelHeroPresenter extends RowPresenter {
         TextView meta = root.findViewById(R.id.channel_hero_meta);
         TextView subscribe = root.findViewById(R.id.channel_hero_subscribe);
 
+        String name = resolveName(channel);
+
         bindAvatar(context, avatar, channel);
-        bindTitle(title, channel);
-        bindMeta(meta, channel);
+        bindTitle(title, name);
+        bindMeta(meta, channel, name);
         bindSubscribe(subscribe, channel, hero);
 
         // GRTubeYou: the tabs and the filters, in the same row as the hero. bind() hides a
@@ -181,10 +183,43 @@ public class ChannelHeroPresenter extends RowPresenter {
                 .into(avatar);
     }
 
-    private void bindTitle(TextView title, Video channel) {
-        String name = channel != null && channel.author != null ? channel.author : null;
+    /**
+     * GRTubeYou: the channel's NAME, which is its title - not its author field.
+     *
+     * <p>{@code author} is the wrong source and it was showing. For a channel,
+     * {@code BaseMediaItem.getAuthor()} returns the second line of the card, and on the current
+     * response that line is the byline: "@MrBeast • 520M subscribers". Measured on the emulator, the
+     * heading read exactly that - the handle and the subscriber count, with no channel name anywhere
+     * - and the line below it repeated the same string, because bindMeta was assembling the same
+     * byline out of the same field a second time.
+     *
+     * <p>The name arrives separately, in the title, and YouTube puts it there: the TV client's
+     * {@code lockupViewModel} carries {@code metadata.lockupMetadataViewModel.title} = "MrBeast"
+     * beside a metadata block of "@MrBeast" and "520M subscribers".
+     *
+     * <p>The isChannel() guard is there because this presenter is also handed channels that were
+     * never parsed as channels. For one of those the title is a video's title, and showing that as
+     * the channel's name would be worse than showing nothing - so those fall back to author, which
+     * is what this method used before.
+     */
+    private String resolveName(Video channel) {
+        if (channel == null) {
+            return null;
+        }
 
-        if (name == null || name.trim().isEmpty()) {
+        if (channel.isChannel()) {
+            String title = channel.getTitle();
+
+            if (title != null && !title.trim().isEmpty()) {
+                return title.trim();
+            }
+        }
+
+        return channel.author != null && !channel.author.trim().isEmpty() ? channel.author : null;
+    }
+
+    private void bindTitle(TextView title, String name) {
+        if (name == null) {
             title.setVisibility(View.GONE);
             return;
         }
@@ -194,16 +229,50 @@ public class ChannelHeroPresenter extends RowPresenter {
     }
 
     /**
-     * GRTubeYou: the secondary line is assembled from whatever exists.
+     * GRTubeYou: the line under the name, which YouTube has already assembled.
      *
-     * <p>Joined with the separator only between present parts. Writing "@ • 5 тыс." for a channel
-     * with no handle would be exactly the stray placeholder the brief says to avoid, and the
-     * separator is the thing that shows it most obviously.
+     * <p>This used to be rebuilt here from {@code author} and {@code subscriberCount}. That was
+     * building the same byline twice from one field, and the measured result on the emulator was the
+     * heading and the line under it showing an identical string - "@MrBeast • 520M subscribers" in
+     * both. The channel's own card is the authority on this line: it is where the handle, the
+     * subscriber count and the video count come from, and its delimiter is the one this locale uses.
+     *
+     * <p>The fallback keeps the old assembly for a channel whose card carried no second line, and the
+     * equality check is the guard against the duplicate returning by that route.
      */
-    private void bindMeta(TextView meta, Video channel) {
-        if (channel == null) {
+    private void bindMeta(TextView meta, Video channel, String name) {
+        String text = null;
+
+        if (channel != null) {
+            CharSequence byline = channel.getSecondTitleFull();
+
+            if (byline != null && !byline.toString().trim().isEmpty()) {
+                text = byline.toString().trim();
+            }
+        }
+
+        if (text == null || Helpers.equals(text, name)) {
+            text = assembleMeta(channel);
+        }
+
+        if (text == null || Helpers.equals(text, name)) {
             meta.setVisibility(View.GONE);
             return;
+        }
+
+        meta.setVisibility(View.VISIBLE);
+        meta.setText(text);
+    }
+
+    /**
+     * GRTubeYou: joined with the separator only between present parts.
+     *
+     * <p>Writing "@ • 5 тыс." for a channel with no handle would be exactly the stray placeholder
+     * the brief says to avoid, and the separator is the thing that shows it most obviously.
+     */
+    private String assembleMeta(Video channel) {
+        if (channel == null) {
+            return null;
         }
 
         StringBuilder sb = new StringBuilder();
@@ -219,13 +288,7 @@ public class ChannelHeroPresenter extends RowPresenter {
             sb.append(channel.subscriberCount);
         }
 
-        if (sb.length() == 0) {
-            meta.setVisibility(View.GONE);
-            return;
-        }
-
-        meta.setVisibility(View.VISIBLE);
-        meta.setText(sb.toString());
+        return sb.length() == 0 ? null : sb.toString();
     }
 
     private void bindSubscribe(TextView button, Video channel, ChannelHeroCallback hero) {

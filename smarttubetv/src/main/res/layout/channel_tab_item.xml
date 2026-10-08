@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  GRTubeYou: one label in the channel's tab row - Home, Videos, Shorts, and so on.
+
+  NOT THE SAME CONTROL AS channel_sort_item.xml, and keeping them separate is the point. The sort
+  options are filled chips, because they are actions. The sections are plain text with a short white
+  rule under the active one, because they are navigation - the reference draws them exactly that way,
+  and the brief asks for the underline in as many words. Drawing both as chips was the most visible
+  way the page stopped looking like the design.
+
+  The bottom padding is room for the rule, which is a BACKGROUND layer of the label rather than a
+  second view. It has to be padding that is always present: a rule that appeared and disappeared with
+  the selection would change this row's height, and a row that changes height is the jump the channel
+  screen is being rebuilt to stop. So the space is reserved whether or not this tab is the open one.
+
+  Height is wrap_content, not a fixed value, so the label still fits its text at any font scale
+  (21sp in a fixed 26dp box was clipping the descenders on the emulator) while minHeight keeps the
+  row's rhythm when the scale is small.
+
+  No background of its own - ChannelPills draws the active state, the focus state and the rule.
+-->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/channel_sort_pill"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:gravity="center"
+    android:minHeight="@dimen/channel_sort_pill_height"
+    android:paddingStart="@dimen/channel_tab_padding"
+    android:paddingEnd="@dimen/channel_tab_padding"
+    android:paddingTop="6dp"
+    android:paddingBottom="@dimen/channel_tab_rule_space"
+    android:layout_marginEnd="@dimen/channel_tab_gap"
+    android:singleLine="true"
+    android:textSize="@dimen/channel_tab_text_size"
+    android:textStyle="bold"
+    android:focusable="true"
+    android:focusableInTouchMode="true"/>
