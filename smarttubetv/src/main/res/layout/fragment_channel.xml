@@ -10,8 +10,14 @@
   Here the page is a plain vertical LinearLayout that does NOT scroll:
 
       [search bar]      wrap_content   <- fixed, never scrolls
-      [hero]            wrap_content   <- fixed, never scrolls
-      [content]         weight = 1     <- the ONLY area that scrolls
+      [body]            weight = 1     <- holds everything below the search bar
+          [content]     match_parent   <- the ONLY area that scrolls
+          [hero]        wrap_content   <- floats ON TOP of the content
+
+  The hero moved from a flow sibling of the content to an overlay inside the body, and that is the
+  whole of the change: as a sibling it spent height the videos needed, and the videos were left
+  173px on a 540dp screen. As an overlay it covers them instead, and scrolling the content slides it
+  away - which is what the reference does.
 
   The content area is a FrameLayout rather than a View, because it has to host three different
   scroll containers - the videos pager, the shorts grid and the about column - one at a time, each
@@ -43,16 +49,58 @@
         android:layout_width="match_parent"
         android:layout_height="@dimen/channel_header_height" />
 
-    <!-- Banner, avatar, name, tabs, sort options. One block, fixed height, never scrolls. -->
-    <FrameLayout
-        android:id="@+id/channel_hero_zone"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
+    <!--
+      GRTubeYou: the body, and the only reason this file has a wrapper at all.
 
-    <!-- The only scrolling area on the page. Exactly the leftover height, by construction. -->
+      Before, the hero sat ABOVE the content in a linear flow and the content got whatever was left.
+      Measured on the emulator that left the videos 173px of a 540dp screen - a card is about 230dp,
+      so the first row was never fully visible, and no amount of tuning inside the hero could fix
+      it: the header had already spent the space.
+
+      Here the content takes the WHOLE body and the hero floats on top of it. The hero is not a
+      sibling in a flow, so it does not take height away from anything - it covers the videos, and
+      the videos are revealed when the hero slides away. That is the reference's behaviour: its page
+      scrolls as one and the channel header scrolls off with it.
+
+      STILL EXACTLY ONE SCROLL CONTAINER. The body does not scroll, and the hero does not scroll. The
+      grid does, and the hero's position is derived from how far the grid has scrolled - the hero
+      never has an offset of its own, so there is no second scroller to disagree with the first.
+    -->
     <FrameLayout
-        android:id="@+id/channel_content_zone"
+        android:id="@+id/channel_body_zone"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_weight="1">
+
+        <!-- The only scrolling area on the page. The whole body, not a leftover: the hero above it
+             is an overlay and takes no height from it. -->
+        <FrameLayout
+            android:id="@+id/channel_content_zone"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <!-- Banner, avatar, name, tabs, sort options. One block, drawn over the content, and
+             translated up as the content scrolls. Not focusable as a zone: focus belongs to the
+             views inside it, and the zone itself must never take focus or it would swallow the
+             first DPAD_DOWN. -->
+        <!--
+          OPAQUE, and this is load-bearing rather than cosmetic.
+
+          The grid is set not to clip inside its top padding, which is what lets a card be revealed
+          as the hero slides away. But that also means cards are drawn THROUGH the padding, i.e.
+          through the hero's own area, for as long as the hero is on screen - and with a transparent
+          zone they showed straight through it. Measured on the emulator: the Videos/Shorts/
+          Playlists shelf drawn over the tab row and the sort chips, with the labels readable through
+          both. A collapsing header that the content is visible through is not a header.
+
+          Black, matching the page, so the hero reads as a solid block that happens to be sliding.
+        -->
+        <FrameLayout
+            android:id="@+id/channel_hero_zone"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top"
+            android:background="@android:color/black"
+            android:descendantFocusability="afterDescendants" />
+    </FrameLayout>
 </LinearLayout>

@@ -5,6 +5,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.RecyclerView;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.leanback.widget.OnItemViewClickedListener;
@@ -82,6 +83,25 @@ public class ChannelFragment extends Fragment implements ChannelView {
     private ViewGroup mHeaderZone;
     private ViewGroup mHeroZone;
     private ViewGroup mContentZone;
+
+    /**
+     * GRTubeYou: how far the hero has been slid away, in pixels. Never negative and never more than
+     * the hero's own height.
+     *
+     * <p>Kept as a field rather than read back from {@code getTranslationY()} because the hero's
+     * height changes while the page is open - the tabs arrive, then the header from its own request -
+     * and the collapse has to be re-clamped against the NEW height. Clamping a stored value does
+     * that; re-deriving it from the current translation could not.
+     */
+    private int mHeroCollapse;
+
+    /**
+     * GRTubeYou: re-pads the grid whenever the hero's height changes. Added once, kept for the life
+     * of the fragment, because the hero grows more than once - the tabs arrive, then the header from
+     * its own request - and a one-shot listener would only ever catch the first of them.
+     */
+    @Nullable
+    private View.OnLayoutChangeListener mHeroLayoutListener;
 
     private Presenter.ViewHolder mHeaderHolder;
     private Presenter.ViewHolder mHeroHolder;
@@ -262,6 +282,7 @@ public class ChannelFragment extends Fragment implements ChannelView {
         }
 
         mHeroBinder.onBindViewHolder(mHeroHolder, createHeroRow());
+        syncHeroCollapse();
     }
 
     private ChannelHeroCallback createHeroRow() {
@@ -346,10 +367,116 @@ public class ChannelFragment extends Fragment implements ChannelView {
         mContentZone.addView(mGridHolder.view, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
+        attachHeroCollapse();
+
         // An empty adapter so the grid is measurable and the listeners are attached before the first
         // group arrives; update() replaces it with the real one.
         mContentAdapter = new VideoGroupObjectAdapter(mCardPresenter);
         bindContentAdapter();
+    }
+
+    /**
+     * GRTubeYou: make the hero slide away as the videos scroll.
+     *
+     * <p>HOW IT WORKS, and why there is still only one scroller. The content fills the whole body
+     * and the hero floats over it. The content's top padding is set to the hero's height, so the
+     * first row starts BELOW the hero instead of behind it, and the grid does not clip inside that
+     * padding - which is what lets a card be revealed under the hero as it moves rather than being
+     * cut off at the body's top edge. Then the hero is translated up by however far the content has
+     * scrolled, capped at its own height.
+     *
+     * <p>The hero's offset is therefore a function of the scroll position and nothing else. It is
+     * never set independently, so it cannot drift from the content - which is the failure mode of
+     * a second, nested scroller, and the reason this is done this way rather than by putting the
+     * hero and the grid inside one scrolling column.
+     *
+     * <p>Scrolling back up brings it back. Not a one-way hide: on a page whose header is taller than
+     * the space left for content, hiding it permanently would leave no way to see who the channel is
+     * again without leaving and re-entering the page.
+     */
+    private void attachHeroCollapse() {
+        if (mContentGrid == null || mHeroZone == null) {
+            return;
+        }
+
+        // clipToPadding=false is the load-bearing line here. With the default, cards are clipped at
+        // the padding edge and the space the hero vacates stays empty black as it slides up.
+        mContentGrid.setClipToPadding(false);
+        mContentGrid.setPadding(0, currentHeroHeight(), 0, 0);
+
+        mContentGrid.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                // dy is the change; the collapse is an absolute position, so it moves by dy and is
+                // then clamped. Reading the absolute value here instead would make the header lag
+                // one frame behind the content.
+                mHeroCollapse = clampCollapse(mHeroCollapse + dy);
+                applyHeroCollapse();
+            }
+        });
+    }
+
+    /**
+     * GRTubeYou: the hero's height, or 0 before it has been measured.
+     *
+     * <p>Zero rather than a guess. Using a guess here would put the first row at the wrong place on
+     * the very first frame and then move it once the real height arrived.
+     */
+    private int currentHeroHeight() {
+        return mHeroZone != null && mHeroZone.getHeight() > 0 ? mHeroZone.getHeight() : 0;
+    }
+
+    private int clampCollapse(int value) {
+        return Math.max(0, Math.min(value, currentHeroHeight()));
+    }
+
+    private void applyHeroCollapse() {
+        if (mHeroZone == null) {
+            return;
+        }
+
+        mHeroZone.setTranslationY(-mHeroCollapse);
+    }
+
+    /**
+     * GRTubeYou: re-clamp and re-pad after the hero has been re-bound.
+     *
+     * <p>Called from mountHero, because the hero's height changes when the tabs arrive and again
+     * when the header from its own request arrives. Without this the padding would be left at
+     * whatever the hero measured the first time, and a hero that grew would either cover the first
+     * row or leave a gap under itself - both depending on which way the numbers moved.
+     *
+     * <p>The padding only ever moves when the hero's height changed. Re-applying the same padding on
+     * an unrelated re-bind would be harmless for the grid, but the collapse is re-clamped in the
+     * same place so that a hero that SHRANK - a channel with no description and no links - cannot
+     * leave the header stuck half off the screen.
+     */
+    private void syncHeroCollapse() {
+        if (mHeroZone == null || mContentGrid == null) {
+            return;
+        }
+
+        // getHeight() is still the old one here: this runs during the re-bind, before layout, so the
+        // height the hero is ABOUT to have is not known either. A post() was tried first and was
+        // not reliable - measured on the emulator the padding stayed 0 and the first row of cards
+        // was drawn over the tab row, because the runnable landed before the hero had been laid out
+        // on that pass. So the number is taken from the layout pass itself, whenever it happens and
+        // however many times the hero's height changes.
+        //
+        // The listener is added once and stays: the hero's height changes at least twice while the
+        // page is open - the tabs arrive, then the header from its own request - and a one-shot would
+        // only ever catch the first of them.
+        if (mHeroLayoutListener == null) {
+            mHeroLayoutListener = (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                if (bottom - top > 0 && mContentGrid != null) {
+                    mContentGrid.setPadding(0, bottom - top, 0, 0);
+                    mHeroCollapse = clampCollapse(mHeroCollapse);
+                    applyHeroCollapse();
+                }
+            };
+
+            mHeroZone.addOnLayoutChangeListener(mHeroLayoutListener);
+        }
     }
 
     /**
