@@ -45,6 +45,17 @@
     <dimen name="channel_card_filter_height">40dp</dimen>
     <dimen name="channel_card_filter_gap">14dp</dimen>
 
+    <!-- GRTubeYou: the search bar's own height, now that it is a fixed zone rather than a full-height
+     row. channel_header.xml gives its root match_parent because it used to be a ROW in a scrolling
+     container and had to fill a whole screen slot; in the channel screen's wrap_content zone that
+     would hand it the entire screen and push the videos off.
+
+     Not a number picked to look right: it is the bar's own 60dp plus the padding_top it applies to
+     itself twice, 27dp above and 27dp below, which is 114dp. Both come from Leanback's values.xml
+     (lb_search_bar_height, lb_search_bar_padding_top). If either changes upstream this follows by
+     being replaced, and until then it is exactly what the bar occupies. -->
+<dimen name="channel_header_height">114dp</dimen>
+
     <!-- GRTubeYou: the channel hero - the block at the top of every channel page.
          Numbers derived from the reference by the same proportion used for the pills above:
          reference px x 46/68, then checked against a 1080p screen so the hero takes about as much

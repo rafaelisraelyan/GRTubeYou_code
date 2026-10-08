@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  GRTubeYou: the channel activity's layout. A host frame, nothing else.
+
+  This file used to be fragment_channel.xml, which contained a <fragment> tag and nothing more. That
+  worked while the channel page was a RowsSupportFragment, because the fragment WAS the layout.
+
+  Step 1 gives the screen its own layout - fragment_channel.xml, a non-scrolling LinearLayout with
+  fixed header and hero zones - so the tag has to move into a host frame here. The fragment is added
+  in code by ChannelActivity, because a <fragment> tag can only be a layout's root.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/channel_fragment_container"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/black"/>

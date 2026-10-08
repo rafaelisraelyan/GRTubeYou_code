@@ -1,7 +1,58 @@
 <?xml version="1.0" encoding="utf-8"?>
-<fragment
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/channel_fragment"
-    android:name="com.liskovsoft.smartyoutubetv2.tv.ui.channel.ChannelFragment"
+<!--
+  GRTubeYou: the channel screen's shell. STEP 1 of the rework.
+
+  THE POINT OF THIS FILE. Until now the whole channel page was one RowsSupportFragment: the search
+  bar, the hero and the videos were all ROWS inside a single scrolling container. On a rows
+  fragment a row is a screen tall, so three rows stood between the top of the screen and the first
+  video, and the header scrolled away with them.
+
+  Here the page is a plain vertical LinearLayout that does NOT scroll:
+
+      [search bar]      wrap_content   <- fixed, never scrolls
+      [hero]            wrap_content   <- fixed, never scrolls
+      [content]         weight = 1     <- the ONLY area that scrolls
+
+  The content area is a FrameLayout rather than a View, because it has to host three different
+  scroll containers - the videos pager, the shorts grid and the about column - one at a time, each
+  filling exactly this area. Step 1 puts the existing grid here; steps 3-5 replace what fills it.
+
+  WHY weight AND NOT height. A fixed height for the content area would have to be guessed and would
+  be wrong on every screen that is not 1920x1080. weight=1 hands the content whatever is left after
+  the two fixed zones are measured, which is the one thing that is correct on any window size, in
+  either orientation, and after a resize.
+
+  NO negative margins, NO translationY, NO absolute offsets. The hero's avatar-overlap lives inside
+  channel_hero.xml, in the hero's own coordinate space, and does not reach this file.
+
+  channel_header.xml is match_parent height because it was a ROW inside a scrolling container and
+  had to fill a whole screen slot. In a wrap_content zone that would give it the full screen height
+  and push everything else off, so its height is fixed here in this file instead.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/channel_screen_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent" />
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@android:color/black">
+
+    <!-- The search bar. Not scrolled, not recreated on a tab change, height fixed here because
+         its own layout says match_parent for the row-it-used-to-be case. -->
+    <FrameLayout
+        android:id="@+id/channel_header_zone"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/channel_header_height" />
+
+    <!-- Banner, avatar, name, tabs, sort options. One block, fixed height, never scrolls. -->
+    <FrameLayout
+        android:id="@+id/channel_hero_zone"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <!-- The only scrolling area on the page. Exactly the leftover height, by construction. -->
+    <FrameLayout
+        android:id="@+id/channel_content_zone"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+</LinearLayout>

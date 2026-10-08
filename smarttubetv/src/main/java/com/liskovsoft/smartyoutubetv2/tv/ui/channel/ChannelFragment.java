@@ -1,40 +1,118 @@
 package com.liskovsoft.smartyoutubetv2.tv.ui.channel;
 
 import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
 import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
+import androidx.leanback.widget.OnItemViewClickedListener;
+import androidx.leanback.widget.OnItemViewSelectedListener;
+import androidx.leanback.widget.Presenter;
+import androidx.leanback.widget.Row;
+import androidx.leanback.widget.RowPresenter;
+import androidx.leanback.widget.VerticalGridView;
 
+import com.liskovsoft.googlecommon.common.helpers.YouTubeHelper;
+import com.liskovsoft.mediaserviceinterfaces.data.ChannelTab;
+import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
+import com.liskovsoft.smartyoutubetv2.common.app.models.data.VideoGroup;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.ChannelPresenter;
-import com.liskovsoft.smartyoutubetv2.common.app.presenters.interfaces.VideoGroupPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.views.ChannelView;
 import com.liskovsoft.smartyoutubetv2.common.misc.CrashRestorer;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
-import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeaderPresenter.ChannelHeaderCallback;
 import com.liskovsoft.smartyoutubetv2.tv.R;
+import com.liskovsoft.smartyoutubetv2.tv.adapter.VideoGroupObjectAdapter;
+import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeaderPresenter;
+import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeaderPresenter.ChannelHeaderCallback;
+import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeroPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeroPresenter.ChannelHeroCallback;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelPills;
-import com.liskovsoft.mediaserviceinterfaces.data.ChannelTab;
-import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
+import com.liskovsoft.smartyoutubetv2.tv.presenter.CustomVerticalGridPresenter;
+import com.liskovsoft.smartyoutubetv2.tv.presenter.ShortsCardPresenter;
+import com.liskovsoft.smartyoutubetv2.tv.presenter.VideoCardPresenter;
+import com.liskovsoft.smartyoutubetv2.tv.presenter.base.OnItemLongPressedListener;
+import com.liskovsoft.smartyoutubetv2.tv.ui.browse.video.GridFragmentHelper;
+import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.misc.ProgressBarManager;
+import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 import java.util.ArrayList;
 import java.util.List;
-import com.liskovsoft.smartyoutubetv2.tv.ui.browse.video.MultipleRowsFragment;
-import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.misc.ProgressBarManager;
-import com.liskovsoft.googlecommon.common.helpers.YouTubeHelper;
 
-public class ChannelFragment extends MultipleRowsFragment implements ChannelView {
+/**
+ * GRTubeYou: the channel screen. STEP 1 of the rework - the shell.
+ *
+ * <p>WHAT CHANGED AND WHY THIS IS NOT A SUBCLASS OF MultipleRowsFragment ANY MORE.
+ *
+ * <p>The page used to be a {@code RowsSupportFragment}: the search bar, the hero and the videos were
+ * all ROWS inside one scrolling container. On a rows fragment a row is a screen tall, which is
+ * right for one row of videos and wrong for everything else - it meant three rows stood between the
+ * top of the screen and the first video, and the header scrolled away with them.
+ *
+ * <p>The shell is now an ordinary non-scrolling LinearLayout (fragment_channel.xml) with three zones:
+ * the search bar, the hero, and one content area carrying the leftover height. The first two are
+ * fixed and never scroll. Only the third scrolls, so there is exactly one scroll container on the
+ * screen and it cannot overlap the two above it - not because of an offset, but because it was
+ * measured with weight=1.
+ *
+ * <p>HOW THE GRID IS WIRED, because it is not the obvious way round in this Leanback. Listeners and
+ * the object adapter belong to the {@code VerticalGridPresenter}, not to the grid view:
+ * {@code BaseGridView} here has no setOnItemViewClickedListener and no setAdapter at all, and
+ * {@code ObjectAdapter} does not even extend {@code Adapter}. So the view is created by the
+ * presenter, added to the zone, and the adapter is given to the presenter - which is exactly what
+ * {@code GridFragment.updateAdapter()} does on the home screen. That file is the reference for every
+ * line of it.
+ *
+ * <p>STEP 1 SCOPE, STATED PLAINLY. The videos still arrive as a {@code VideoGroup} and are shown in
+ * a vertical grid, as in beta25 - step 3 turns that grid into one video per page. What step 1
+ * changes is the shell: a fixed header, a fixed hero, one content area that cannot overlap them,
+ * and no row measuring at all.
+ */
+public class ChannelFragment extends Fragment implements ChannelView {
     private static final String TAG = ChannelFragment.class.getSimpleName();
+
     private ChannelPresenter mChannelPresenter;
     private ProgressBarManager mProgressBarManager;
     private boolean mIsFragmentCreated;
     private CrashRestorer mCrashRestorer;
 
+    private ViewGroup mHeaderZone;
+    private ViewGroup mHeroZone;
+    private ViewGroup mContentZone;
+
+    private Presenter.ViewHolder mHeaderHolder;
+    private Presenter.ViewHolder mHeroHolder;
+
+    private CustomVerticalGridPresenter mGridPresenter;
+    private Presenter.ViewHolder mGridHolder;
+    private VerticalGridView mContentGrid;
+    private VideoGroupObjectAdapter mContentAdapter;
+
+    private HeaderBinder mHeaderBinder;
+    private HeroBinder mHeroBinder;
+
+    private VideoCardPresenter mCardPresenter;
+    private ShortsCardPresenter mShortsPresenter;
+
+    @Nullable
+    @Override
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                             @Nullable Bundle savedInstanceState) {
+        View root = inflater.inflate(R.layout.fragment_channel, container, false);
+
+        mHeaderZone = root.findViewById(R.id.channel_header_zone);
+        mHeroZone = root.findViewById(R.id.channel_hero_zone);
+        mContentZone = root.findViewById(R.id.channel_content_zone);
+
+        return root;
+    }
+
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
-        super.onCreate(null); // Real restore takes place in the presenter
+        super.onCreate(savedInstanceState);
 
         if (getContext() == null) {
             return;
@@ -45,38 +123,30 @@ public class ChannelFragment extends MultipleRowsFragment implements ChannelView
         mChannelPresenter = ChannelPresenter.instance(getContext());
         mChannelPresenter.setView(this);
 
-        // GRTubeYou: the hero, between the search bar and the videos: where am I, what is this channel,
-        // then what is on it. The row is built HERE and not by the presenter, because its type
-        // lives in this module and ChannelPresenter is in common, which cannot see it.
-        addHero(createHeroRow());
-
         mProgressBarManager = new ProgressBarManager();
-        if (MainUIData.instance(getContext()).isChannelSearchBarEnabled()) {
-            addHeader(new ChannelHeaderCallback() {
-                @Override
-                public void onSearchSettingsClicked() {
-                    mChannelPresenter.onSearchSettingsClicked();
-                }
+    }
 
-                @Override
-                public boolean onSearchSubmit(String query) {
-                    return mChannelPresenter.onSearchSubmit(query);
-                }
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
 
-                @Override
-                public String getChannelTitle() {
-                    if (mChannelPresenter.getChannel() == null) {
-                        return Helpers.startsWith(mChannelPresenter.getChannelId(), "@") ? mChannelPresenter.getChannelId() : null;
-                    }
-
-                    String author = mChannelPresenter.getChannel().getAuthor();
-                    String title = mChannelPresenter.getChannel().getTitle();
-                    String subs = mChannelPresenter.getChannel().subscriberCount;
-
-                    return Helpers.toString(YouTubeHelper.createInfo(Helpers.firstNonNull(author, title), subs));
-                }
-            });
+        if (getActivity() == null) {
+            return;
         }
+
+        mProgressBarManager.setRootView(
+                (ViewGroup) getActivity().findViewById(android.R.id.content).getRootView());
+
+        // GRTubeYou: the two fixed zones, built once and never rebuilt on a tab change. That is the
+        // whole reason the page stopped jumping.
+        mountHeader();
+        mountHero();
+        mountContent();
+
+        mChannelPresenter.onViewInitialized();
+
+        mCrashRestorer.restoreHeader((idx, video) -> setPosition(idx));
+        mCrashRestorer.restorePlayback();
     }
 
     @Override
@@ -87,87 +157,113 @@ public class ChannelFragment extends MultipleRowsFragment implements ChannelView
         mCrashRestorer.persistHeaderIndex(outState, getPosition());
     }
 
-    @Override
-    public void onActivityCreated(@Nullable Bundle savedInstanceState) {
-        super.onActivityCreated(savedInstanceState);
+    /**
+     * GRTubeYou: a presenter that hands over its bare row view, with no RowContainerView around it.
+     *
+     * <p>RowPresenter.onCreateViewHolder ALWAYS wraps the row in a RowContainerView here -
+     * {@code needsRowContainerView()} is final and its constructor leaves mHeaderPresenter non-null,
+     * so the condition can never be false. That wrapper inflates lb_row_container, whose header dock
+     * carries {@code ?attr/rowHeaderDockStyle}, and the dock's own spacing landed as a 102px band of
+     * empty black above the channel banner - measured, and the reason the hero zone was 688px tall
+     * with a 100px hole in it.
+     *
+     * <p>createRowViewHolder and initializeRowViewHolder are protected, so a subclass can reach them.
+     * initializeRowViewHolder is not optional: onCreateViewHolder throws
+     * IllegalStateException("super.initializeRowViewHolder() must be called") if it has not run.
+     */
+    private static final class HeroBinder extends ChannelHeroPresenter {
+        ViewHolder createRow(ViewGroup parent) {
+            ViewHolder vh = createRowViewHolder(parent);
+            initializeRowViewHolder(vh);
+            return vh;
+        }
+    }
 
-        if (getActivity() == null) {
+    private static final class HeaderBinder extends ChannelHeaderPresenter {
+        ViewHolder createRow(ViewGroup parent) {
+            ViewHolder vh = createRowViewHolder(parent);
+            initializeRowViewHolder(vh);
+            return vh;
+        }
+    }
+
+    /**
+     * GRTubeYou: the search bar in the top zone, once.
+     *
+     * <p>Skipped entirely when the user has the channel search bar switched off - an absent bar must
+     * take no space, and a gone-but-present one would leave a 114dp band of nothing.
+     */
+    private void mountHeader() {
+        mHeaderZone.removeAllViews();
+
+        if (!MainUIData.instance(requireContext()).isChannelSearchBarEnabled()) {
+            mHeaderZone.setVisibility(View.GONE);
             return;
         }
 
-        // Don't move to onCreateView
-        mProgressBarManager.setRootView((ViewGroup) getActivity().findViewById(android.R.id.content).getRootView());
+        mHeaderBinder = new HeaderBinder();
 
-        mChannelPresenter.onViewInitialized();
-        
-        // Restore state after crash
-        mCrashRestorer.restoreHeader((idx, video) -> {
-            setPosition(idx);
-        });
-        mCrashRestorer.restorePlayback();
+        // parent = the zone, so the presenter measures against the zone rather than against the
+        // screen. That is what keeps the bar's height the bar's own.
+        mHeaderHolder = mHeaderBinder.createRow(mHeaderZone);
+        mHeaderZone.addView(mHeaderHolder.view);
+
+        mHeaderBinder.onBindViewHolder(mHeaderHolder, createHeaderCallback());
     }
 
-    @Override
-    protected VideoGroupPresenter getMainPresenter() {
-        return ChannelPresenter.instance(getContext());
-    }
+    private ChannelHeaderCallback createHeaderCallback() {
+        return new ChannelHeaderCallback() {
+            @Override
+            public void onSearchSettingsClicked() {
+                mChannelPresenter.onSearchSettingsClicked();
+            }
 
-    @Override
-    public void onDestroy() {
-        super.onDestroy();
-        mChannelPresenter.onViewDestroyed();
-    }
+            @Override
+            public boolean onSearchSubmit(String query) {
+                return mChannelPresenter.onSearchSubmit(query);
+            }
 
-    public void onFinish() {
-        mChannelPresenter.onFinish();
-    }
+            @Override
+            public String getChannelTitle() {
+                if (mChannelPresenter.getChannel() == null) {
+                    return Helpers.startsWith(mChannelPresenter.getChannelId(), "@")
+                            ? mChannelPresenter.getChannelId()
+                            : null;
+                }
 
-    /**
-     * GRTubeYou: the channel page shows its content as grids, not horizontal strips.
-     *
-     * <p>AN OVERRIDE AND NOT A CALL, and that is the whole fix for a crash on every channel open.
-     * This began as useVerticalGridRows(int), invoked from onCreate with a check that it must
-     * happen before the adapter exists. super.onCreate() is what builds the adapter, so the check
-     * threw IllegalStateException on the normal path and the app died the moment a channel was
-     * pressed. The check was meant to make a programming mistake loud; it made correct code fatal.
-     *
-     * <p>Declaring the layout by override removes the timing question entirely - the base class
-     * reads this while building the adapter, so there is no such moment as too early or too late.
-     */
-    @Override
-    protected int getContentCardWidthResId() {
-        return R.dimen.card_width;
+                String author = mChannelPresenter.getChannel().getAuthor();
+                String title = mChannelPresenter.getChannel().getTitle();
+                String subs = mChannelPresenter.getChannel().subscriberCount;
+
+                return Helpers.toString(YouTubeHelper.createInfo(Helpers.firstNonNull(author, title), subs));
+            }
+        };
     }
 
     /**
-     * GRTubeYou: the hero's subscribe button was pressed.
+     * GRTubeYou: the hero - banner, avatar, name, tabs, sort options - in the second zone.
      *
-     * <p>Delegated to the presenter, which owns the service call and the "we do not know yet"
-     * case. The fragment does not touch the service itself: VideoMenuPresenter already does exactly
-     * this for the long-press menu, and a second implementation is a second place to be wrong.
-     *
-     * <p>The hero is re-added afterwards so the button reads the new state immediately, rather than
-     * waiting for an update that may never arrive - the channel page has no reason to refresh
-     * itself after a subscribe.
+     * <p>Rebound, not rebuilt, on a tab or sort change: the view instance is the one created here,
+     * so its height and position are fixed for the lifetime of the screen.
      */
-    private void onHeroSubscribeClicked(Video channel) {
-        mChannelPresenter.onHeroSubscribe(channel);
-        addHero(createHeroRow());
+    private void mountHero() {
+        // GRTubeYou: created ONCE, added ONCE. A previous version called removeAllViews() here and
+        // only re-added the view inside the "holder is null" branch - so the second call, the one
+        // that re-binds the hero when the channel arrives, REMOVED the hero and left the zone empty.
+        // Measured: the zone had no node in the view tree at all and the content area started right
+        // under the search bar, at y=228.
+        //
+        // Re-binding is all a later call has to do. The view instance stays the same, which is the
+        // point: the zone's height and the hero's position are then fixed for the screen's lifetime.
+        if (mHeroHolder == null) {
+            mHeroBinder = new HeroBinder();
+            mHeroHolder = mHeroBinder.createRow(mHeroZone);
+            mHeroZone.addView(mHeroHolder.view);
+        }
+
+        mHeroBinder.onBindViewHolder(mHeroHolder, createHeroRow());
     }
 
-    /**
-     * GRTubeYou: build the hero row from whatever the presenter currently knows.
-     *
-     * <p>Built even when there is no channel yet, so the row exists from the first frame and the
-     * content rows do not move when the data arrives. An empty hero that gets filled in is better
-     * than a hero that appears late: appearing late shifts every row on the screen.
-     *
-     * <p>THE TABS AND THE FILTERS GO IN HERE TOO. They were two rows of their own, and a row in a
-     * rows fragment is a screen tall - so the page was four screens: search, hero, tabs, filters,
-     * then the videos. The screenshot after beta24 showed the hero pushed off the top entirely and
-     * the filters present in the view tree but nowhere on the screen. One row fixes that, and it is
-     * why every arrival below now calls addHero and not a row of its own.
-     */
     private ChannelHeroCallback createHeroRow() {
         ChannelHeroCallback hero = new ChannelHeroCallback();
         hero.channel = mChannelPresenter.getChannel();
@@ -178,55 +274,125 @@ public class ChannelFragment extends MultipleRowsFragment implements ChannelView
     }
 
     /**
-     * GRTubeYou: the sort options, or null when the open tab has none.
+     * GRTubeYou: the content area - the only scrolling part of the page.
      *
-     * <p>Null rather than an empty set on purpose: the option list is empty both while the request is
-     * in flight and for good on a tab that has none, and an empty row between the hero and the
-     * videos is a band of dead space. A tab that has no sort options should show no filters.
+     * <p>The grid is created by its presenter rather than constructed here, for the reason in the
+     * class comment: in this Leanback the view has no setAdapter and the adapter does not even extend
+     * {@code Adapter}, so a hand-built {@code VerticalGridView} could not be given data at all.
+     *
+     * <p>The card layout is {@code lb_vertical_grid_row}, the same one beta25 used, so the card
+     * geometry is unchanged and step 1 is about the shell only.
      */
-    @Nullable
-    private List<MediaGroup> createSortOptions() {
-        List<MediaGroup> options = mChannelPresenter.getSortOptions();
+    private void mountContent() {
+        mContentZone.removeAllViews();
 
-        return options == null || options.isEmpty() ? null : options;
+        mCardPresenter = new VideoCardPresenter();
+        mShortsPresenter = new ShortsCardPresenter();
+
+        mGridPresenter = new CustomVerticalGridPresenter(R.layout.lb_vertical_grid_row, R.id.row_content);
+
+        // GRTubeYou: the column count is set on the PRESENTER, not on the view - and it must be set
+        // before onCreateViewHolder, or the presenter throws
+        // IllegalStateException("Number of columns must be set") from initializeGridViewHolder.
+        // Measured on the emulator: 4 columns at 1920px and density 2.0, the same as the home screen
+        // and the same as beta25 shipped.
+        //
+        // The number comes from the available WIDTH, through the same helper the home screen uses -
+        // not from a device class. A "is this a TV" branch would give a different answer for the same
+        // width and would be wrong the moment the window is resized.
+        mGridPresenter.setNumberOfColumns(Math.max(
+                GridFragmentHelper.getMaxColsNum(requireContext(), R.dimen.card_width,
+                        MainUIData.instance(requireContext()).getVideoGridScale()), 1));
+
+        mGridPresenter.setOnItemViewClickedListener(new OnItemViewClickedListener() {
+            @Override
+            public void onItemClicked(Presenter.ViewHolder itemViewHolder, Object item,
+                                      RowPresenter.ViewHolder rowViewHolder, Row row) {
+                if (item instanceof Video) {
+                    mChannelPresenter.onVideoItemClicked((Video) item);
+                }
+            }
+        });
+
+        mGridPresenter.setOnItemViewSelectedListener(new OnItemViewSelectedListener() {
+            @Override
+            public void onItemSelected(Presenter.ViewHolder itemViewHolder, Object item,
+                                       RowPresenter.ViewHolder rowViewHolder, Row row) {
+                if (item instanceof Video) {
+                    mChannelPresenter.onVideoItemSelected((Video) item);
+                    checkScrollEnd((Video) item);
+                }
+            }
+        });
+
+        // Long press belongs on the CARD presenter, not on the grid presenter - the same split
+        // VideoGridFragment uses on the home screen. The listener is the project's own
+        // tv.presenter.base.OnItemLongPressedListener, two arguments; there is no leanback one.
+        mCardPresenter.setOnItemViewLongPressedListener(new OnItemLongPressedListener() {
+            @Override
+            public void onItemLongPressed(Presenter.ViewHolder itemViewHolder, Object item) {
+                if (item instanceof Video) {
+                    mChannelPresenter.onVideoItemLongClicked((Video) item);
+                }
+            }
+        });
+
+        mGridHolder = mGridPresenter.onCreateViewHolder(mContentZone);
+        mContentGrid = mGridHolder.view instanceof VerticalGridView
+                ? (VerticalGridView) mGridHolder.view
+                : null;
+
+        mContentZone.addView(mGridHolder.view, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // An empty adapter so the grid is measurable and the listeners are attached before the first
+        // group arrives; update() replaces it with the real one.
+        mContentAdapter = new VideoGroupObjectAdapter(mCardPresenter);
+        bindContentAdapter();
     }
 
     /**
-     * GRTubeYou: a sort pill was pressed.
-     *
-     * <p>The presenter does the work and then the row is rebuilt, so the chosen pill lights up at
-     * once instead of waiting for whatever refresh might eventually notice.
+     * GRTubeYou: hand the adapter to the presenter, which is what actually feeds the grid.
      */
-    /**
-     * GRTubeYou: the channel's tabs, or null when it has none.
-     *
-     * <p>Null rather than an empty set for the same reason the sort options are: a row with no pills
-     * is a band of dead space, and one more thing for the remote to cross for nothing.
-     */
-    @Nullable
-    private List<ChannelTab> createTabs() {
-        List<ChannelTab> tabs = mChannelPresenter.getChannelTabs();
-
-        return tabs == null || tabs.isEmpty() ? null : tabs;
+    private void bindContentAdapter() {
+        if (mGridPresenter != null && mGridHolder != null) {
+            mGridPresenter.onBindViewHolder(mGridHolder, mContentAdapter);
+        }
     }
 
     /**
-     * GRTubeYou: the tabs as pills.
+     * GRTubeYou: ask the presenter for more when the selection nears the end of the adapter.
      *
-     * <p>THE CLICK LOOKS UP IN THE LIST THAT WAS CURRENT AT BIND TIME, not in whatever the presenter
-     * holds now. The pill only knows its own index; the titles it was laid out from and the list the
-     * presenter would hand back a moment later are two lists, and only the first one knows which tab
-     * that index named. Indexing the present would mean a tab press after the list changed picks a
-     * different tab than the one under the remote.
-     *
-     * <p>Not an overload of the sort version: both take a List, so one method could not tell them
-     * apart after erasure.
+     * <p>Carried over in shape from the rows fragment it replaces, down to passing the adapter's own
+     * last item rather than the selected one: {@code ROW_SCROLL_CONTINUE_NUM} entries at the end
+     * cannot all be selected, so waiting for the selected one would stop loading a few items early.
      */
+    private void checkScrollEnd(Video item) {
+        if (mContentAdapter == null) {
+            return;
+        }
+
+        int index = mContentAdapter.indexOf(item);
+
+        if (index != -1) {
+            int size = mContentAdapter.size();
+
+            if (index > (size - ViewUtil.ROW_SCROLL_CONTINUE_NUM)) {
+                mChannelPresenter.onScrollEnd((Video) mContentAdapter.get(size - 1));
+            }
+        }
+    }
+
+    private void onHeroSubscribeClicked(Video channel) {
+        mChannelPresenter.onHeroSubscribe(channel);
+        mountHero();
+    }
+
     @Nullable
     private ChannelPills createTabPills() {
-        List<ChannelTab> tabs = createTabs();
+        List<ChannelTab> tabs = mChannelPresenter.getChannelTabs();
 
-        if (tabs == null) {
+        if (tabs == null || tabs.isEmpty()) {
             return null;
         }
 
@@ -243,14 +409,11 @@ public class ChannelFragment extends MultipleRowsFragment implements ChannelView
         return pills;
     }
 
-    /**
-     * GRTubeYou: the sort options as pills, under the tabs.
-     */
     @Nullable
     private ChannelPills createSortPills() {
-        List<MediaGroup> options = createSortOptions();
+        List<MediaGroup> options = mChannelPresenter.getSortOptions();
 
-        if (options == null) {
+        if (options == null || options.isEmpty()) {
             return null;
         }
 
@@ -271,22 +434,96 @@ public class ChannelFragment extends MultipleRowsFragment implements ChannelView
         return pills;
     }
 
-    /**
-     * GRTubeYou: the tabs arrived, or the open tab changed.
-     *
-     * <p>Rebuilds the hero, which carries the tabs and the filters with it. The filters are rebuilt
-     * at the same time because the options belong to the tab that is open, and the presenter drops
-     * them on a tab change - so a leftover filter row would be offering to sort content it cannot
-     * sort.
-     */
-    @Override
-    public void onChannelTabsChanged() {
-        addHero(createHeroRow());
-    }
-
     private void onSortSelected(MediaGroup option) {
         mChannelPresenter.onSortSelected(option);
-        addHero(createHeroRow());
+        mountHero();
+    }
+
+    @Override
+    public void onChannelTabsChanged() {
+        mountHero();
+    }
+
+    @Override
+    public void onSortingOptionsChanged() {
+        mountHero();
+    }
+
+    @Override
+    public void update(VideoGroup group) {
+        if (group == null || group.isEmpty() || mGridPresenter == null) {
+            return;
+        }
+
+        // The group knows whether it is videos or shorts; that choice is made by the data, not by the
+        // layout. Step 4 gives shorts their own grid in this same zone - for now they arrive here,
+        // exactly as they did in beta25.
+        mContentAdapter = new VideoGroupObjectAdapter(group,
+                group.isShorts() ? mShortsPresenter : mCardPresenter);
+
+        bindContentAdapter();
+
+        // GRTubeYou: THE HERO IS RE-BOUND HERE, and it has to be.
+        //
+        // The zones are built in onViewCreated, which runs BEFORE onViewInitialized() asks for the
+        // channel - so the first mountHero() has no channel and binds an empty hero. In beta25 that
+        // was invisible: the hero was a row in the rows adapter, and the adapter re-bound its visible
+        // rows as soon as the content arrived. There is no adapter here any more, so nothing re-binds
+        // the hero and it stayed blank - measured on the emulator as a black band where the banner,
+        // the avatar and the tabs should be.
+        //
+        // The first group to arrive is proof the channel is known, which is the same signal the old
+        // adapter used, and the re-bind is a no-op afterwards because the hero then has a channel.
+        if (mHeroHolder != null && mHeroHolder.view.findViewById(R.id.channel_hero_title) != null
+                && !hasChannelInHero()) {
+            mountHero();
+        }
+    }
+
+    /**
+     * GRTubeYou: whether the hero on screen already has a channel in it.
+     *
+     * <p>Read from the bound title rather than from a flag, so it cannot disagree with what is
+     * actually drawn: an empty hero hides the title view, a filled one shows it.
+     */
+    private boolean hasChannelInHero() {
+        if (mHeroHolder == null) {
+            return false;
+        }
+
+        View title = mHeroHolder.view.findViewById(R.id.channel_hero_title);
+
+        return title != null && title.getVisibility() == View.VISIBLE;
+    }
+
+    @Override
+    public void clear() {
+        if (mGridPresenter != null && mGridHolder != null) {
+            mContentAdapter = null;
+            mGridPresenter.onUnbindViewHolder(mGridHolder);
+        }
+
+        setPosition(0);
+    }
+
+    @Override
+    public void setPosition(int index) {
+        // Every branch here is a possible NPE on this screen: clear() and the crash restorer both run
+        // before the first group arrives. A NPE at this point comes back as "the channel page will not
+        // open", which is exactly what beta21 and beta22 looked like.
+        if (mContentGrid == null || mContentAdapter == null) {
+            return;
+        }
+
+        if (index < 0 || index >= mContentAdapter.size()) {
+            return;
+        }
+
+        mContentGrid.setSelectedPosition(index);
+    }
+
+    public int getPosition() {
+        return mContentGrid != null ? mContentGrid.getSelectedPosition() : 0;
     }
 
     @Override
@@ -301,23 +538,21 @@ public class ChannelFragment extends MultipleRowsFragment implements ChannelView
     }
 
     @Override
+    public void onDestroy() {
+        super.onDestroy();
+        mChannelPresenter.onViewDestroyed();
+    }
+
+    public void onFinish() {
+        mChannelPresenter.onFinish();
+    }
+
+    @Override
     public void showProgressBar(boolean show) {
         if (show) {
             mProgressBarManager.show();
         } else {
             mProgressBarManager.hide();
         }
-    }
-
-    /**
-     * GRTubeYou: the sorting options arrived.
-     *
-     * <p>Rebuilds the hero, which carries them with it. A channel tab with no sort options gets no
-     * filters - not an empty row, which would be a band of dead space between the hero and the
-     * videos and one more thing for the remote to travel through for nothing.
-     */
-    @Override
-    public void onSortingOptionsChanged() {
-        addHero(createHeroRow());
     }
 }
