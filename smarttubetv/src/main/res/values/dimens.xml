@@ -252,9 +252,16 @@
          instead of leaving it a rounded rectangle. A radius resource rather than a
          literal because the presenter needs it as a float for the drawable, and a
          literal there could silently stop matching the height in the layout. -->
-    <!-- Half of channel_sort_pill_height (26dp), which is what closes a capsule. It was 20dp,
-         paired with a 40dp pill. -->
-    <dimen name="channel_sort_corner_radius">13dp</dimen>
+    <!-- GRTubeYou: rounded rectangle, not a capsule.
+
+         These were half the height (13dp), which is exactly what closes a capsule, and a capsule is
+         not what the reference draws: its sort chips are 50px tall with an 18px radius, so the
+         corner is a bit over a third of the height and the straight part of the edge is plainly
+         visible. Scaled to our 26dp chip that ratio gives 9dp.
+
+         Kept as a resource rather than as half the height in code, because the earlier version had
+         to be updated in two places and the pairing is not visible at the point of use. -->
+    <dimen name="channel_sort_corner_radius">9dp</dimen>
 
     <!-- GRTubeYou: the channel page grid uses card_width, the SAME resource VideoCardPresenter
          measures the card with (VideoCardPresenter.getCardDimensPx, hardcoded). A separate,
