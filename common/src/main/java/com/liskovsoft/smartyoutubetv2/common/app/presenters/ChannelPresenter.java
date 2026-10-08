@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.mediaserviceinterfaces.data.ChannelHeader;
+import com.liskovsoft.mediaserviceinterfaces.data.ChannelPageInfo;
 import com.liskovsoft.mediaserviceinterfaces.data.ChannelTab;
 import com.liskovsoft.mediaserviceinterfaces.MediaItemService;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
@@ -58,13 +59,18 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
     private int mSelectedTabIndex = -1;
     private Disposable mTabsAction;
     /**
-     * GRTubeYou: what the channel says about itself. Null until the web-side header request lands,
+     * GRTubeYou: what the channel says about itself. Null until the web-side request lands,
      * and null for good on a channel whose response carried none - the hero then falls back to what
      * the search card already gave it.
      */
     private ChannelHeader mChannelHeader;
-    /** GRTubeYou: the in-flight header request, so a second channel cancels the first. */
-    private Disposable mHeaderAction;
+    /**
+     * GRTubeYou: the in-flight web request for the tabs and the header together, so a second
+     * channel cancels the first.
+     *
+     * <p>Replaces two separate actions. One request, one action, one cancellation.
+     */
+    private Disposable mPageInfoAction;
     private Video mChannel;
 
     private interface OnChannelId {
@@ -113,9 +119,8 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
         // from the view tree, which is how it was found. A screenshot of a page whose tabs are
         // missing cannot tell you whether they failed to load or failed to draw; the view hierarchy
         // can, and it said channel_sort_container 0 and channel_hero_title 1.
-        loadChannelTabs();
+        loadChannelPageInfo();
         loadSortingOptions();
-        loadChannelHeader();
     }
 
     @Override
@@ -290,7 +295,7 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
         // mHeaderAction is here so that switching channel or tab abandons a header still in flight rather
         // than letting it land on a page it has nothing to do with. The channelId check inside
         // loadChannelHeader catches that too; this avoids spending the request at all.
-        RxHelper.disposeActions(mUpdateAction, mScrollAction, mSortingAction, mSubscribeAction, mTabsAction, mHeaderAction);
+        RxHelper.disposeActions(mUpdateAction, mScrollAction, mSortingAction, mSubscribeAction, mPageInfoAction);
         getServiceManager().disposeActions();
         mSortIdx = 0;
         mBrowseProcessor.dispose();
@@ -527,39 +532,7 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
      * nothing at all - the hero then keeps the name and counts it already had from the search card.
      * That is the right failure: a banner that never loaded should not also cost the channel its name.
      */
-    private void loadChannelHeader() {
-        // getChannelId(), not the field, for the reason spelled out in loadChannelTabs().
-        String channelId = getChannelId();
-
-        if (channelId == null) {
-            return;
-        }
-
-        RxHelper.disposeActions(mHeaderAction);
-        mHeaderAction = getContentService().getChannelHeaderObserve(channelId).subscribe(
-                header -> {
-                    if (!TextUtils.equals(channelId, getChannelId())) {
-                        return;
-                    }
-
-                    // Null means the response had no header we recognise. Keeping whatever we had
-                    // is deliberate: replacing a working heading with a blank one would be a
-                    // visible regression caused by a field that was never there.
-                    if (header == null || header.isEmpty()) {
-                        return;
-                    }
-
-                    mChannelHeader = header;
-
-                    if (getView() != null) {
-                        getView().onChannelHeaderChanged();
-                    }
-                },
-                error -> Log.e(TAG, "loadChannelHeader error: %s", error.getMessage())
-        );
-    }
-
-    private void loadChannelTabs() {
+    private void loadChannelPageInfo() {
         // getChannelId(), not the field: it falls back to the channel the rows gave us,
         // which is the only source of an id on the route where the page is opened from
         // search results. Reading the field here would return null on exactly that route
@@ -569,41 +542,76 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
         if (channelId == null) {
             return;
         }
-        RxHelper.disposeActions(mTabsAction);
-        mTabsAction = getContentService().getChannelTabsObserve(channelId).subscribe(
-                items -> {
+
+        RxHelper.disposeActions(mPageInfoAction);
+        mPageInfoAction = getContentService().getChannelPageInfoObserve(channelId).subscribe(
+                info -> {
                     // The view may have moved on to another channel while this was in flight.
-                    // Tabs fetched for the previous channel would switch the wrong videos.
+                    // Anything fetched for the previous channel would switch or relabel the wrong
+                    // page.
                     if (!TextUtils.equals(channelId, getChannelId())) {
                         return;
                     }
 
-                    mChannelTabs.clear();
-
-                    if (items != null) {
-                        for (ChannelTab tab : items) {
-                            if (tab != null && tab.getTitle() != null && tab.getParams() != null) {
-                                mChannelTabs.add(tab);
-                            }
-                        }
+                    if (info == null) {
+                        return;
                     }
 
-                    // GRTubeYou: the first tab is the open one, not "none".
-                    //
-                    // It was -1 here, which is true and useless: it said "nothing is selected", and
-                    // the view then drew every section in the inactive colour with no rule under any
-                    // of them - measured on the emulator, six grey labels and nothing lit. Which tab
-                    // is open is knowable without asking anyone: the content on screen came from
-                    // getChannelObserve(channelId) with NO params, and that is precisely what tab
-                    // zero asks for. So zero is not a guess, it is the request already in flight.
-                    mSelectedTabIndex = mChannelTabs.isEmpty() ? -1 : 0;
-
-                    if (getView() != null) {
-                        getView().onChannelTabsChanged();
-                    }
+                    // The two halves are applied SEPARATELY, and each one keeps what it had when the
+                    // response carries nothing for it. That is deliberate and it is the reason the
+                    // request is shared rather than merged at the presenter: a channel with no
+                    // banner must not cost itself its tabs, and a channel YouTube did not describe
+                    // must not cost itself the name the card the user pressed already gave us.
+                    applyTabs(info.getTabs());
+                    applyHeader(info.getHeader());
                 },
-                error -> Log.e(TAG, "loadChannelTabs error: %s", error.getMessage())
+                error -> Log.e(TAG, "loadChannelPageInfo error: %s", error.getMessage())
         );
+    }
+
+    private void applyTabs(List<ChannelTab> items) {
+        // Null means the response had no tab layer, which is different from a channel that has no
+        // tabs. Clearing on null would make a failed read look like a deliberate empty row.
+        if (items == null) {
+            return;
+        }
+
+        mChannelTabs.clear();
+
+        for (ChannelTab tab : items) {
+            if (tab != null && tab.getTitle() != null && tab.getParams() != null) {
+                mChannelTabs.add(tab);
+            }
+        }
+
+        // GRTubeYou: the first tab is the open one, not "none".
+        //
+        // It was -1 here, which is true and useless: it said "nothing is selected", and
+        // the view then drew every section in the inactive colour with no rule under any
+        // of them - measured on the emulator, six grey labels and nothing lit. Which tab
+        // is open is knowable without asking anyone: the content on screen came from
+        // getChannelObserve(channelId) with NO params, and that is precisely what tab
+        // zero asks for. So zero is not a guess, it is the request already in flight.
+        mSelectedTabIndex = mChannelTabs.isEmpty() ? -1 : 0;
+
+        if (getView() != null) {
+            getView().onChannelTabsChanged();
+        }
+    }
+
+    private void applyHeader(ChannelHeader header) {
+        // Null or empty means the response had no header we recognise. Keeping whatever we had
+        // is deliberate: replacing a working heading with a blank one would be a
+        // visible regression caused by a field that was never there.
+        if (header == null || header.isEmpty()) {
+            return;
+        }
+
+        mChannelHeader = header;
+
+        if (getView() != null) {
+            getView().onChannelHeaderChanged();
+        }
     }
 
     /** GRTubeYou: the channel's tabs, empty when they are not known or there are none. */

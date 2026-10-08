@@ -147,6 +147,14 @@ public class ChannelHeroPresenter extends RowPresenter {
         bindLinks(links, header);
         bindSubscribe(subscribe, channel, hero);
 
+        // GRTubeYou: no name and no header means this row has nothing to say, and an empty row is
+        // worse than a missing one. Measured on a real device with the web request returning
+        // nothing: a banner, an avatar, and then 160px of blank beside it - which reads as a broken
+        // page, not as one that is still loading. The row goes away whole, because the height is
+        // the avatar's and hiding only the text leaves the band exactly where it was.
+        root.findViewById(R.id.channel_hero_identity).setVisibility(
+                name == null && header == null ? View.GONE : View.VISIBLE);
+
         // GRTubeYou: the tabs and the filters, in the same row as the hero. bind() hides a
         // container it has nothing for, so a channel with neither shows neither - which is the
         // reason the old separate rows returned null instead of an empty row.
@@ -186,6 +194,10 @@ public class ChannelHeroPresenter extends RowPresenter {
         TextView links = root.findViewById(R.id.channel_hero_links);
         links.setText("");
         links.setVisibility(View.GONE);
+
+        // The identity row is restored on every bind, so an unbound holder cannot keep the page
+        // without a heading just because the holder it came from was shown empty once.
+        root.findViewById(R.id.channel_hero_identity).setVisibility(View.VISIBLE);
 
         TextView subscribe = root.findViewById(R.id.channel_hero_subscribe);
         subscribe.setOnClickListener(null);

@@ -95,9 +95,25 @@
             android:layout_weight="1"
             android:layout_height="wrap_content"
             android:orientation="vertical"
+            android:id="@+id/channel_hero_identity"
             android:layout_marginStart="@dimen/channel_hero_gap"
             android:layout_marginEnd="@dimen/channel_hero_gap"
             android:gravity="center_vertical">
+
+        <!--
+          GRTubeYou: this row is HIDDEN entirely when the page has neither a name nor a header, and
+          that is the point of it carrying an id.
+
+          Measured on a real device, with the web request coming back empty: a banner, an avatar and
+          then an empty band as tall as the avatar, with nothing in it, and no name. It read as a
+          broken page rather than as a page that had not finished loading - and a band of dead space
+          is the one thing on this screen that cannot be mistaken for a layout that works.
+
+          The row is kept as a whole rather than its children individually, because the height is the
+          avatar's: with the name and the counts hidden there was still 160px of avatar box reserved
+          beside them, so hiding the text alone changed nothing you could see. When the request
+          lands the row comes back with all of it.
+        -->
 
             <!--
               GRTubeYou: the description and the links live in the identity column, under the
