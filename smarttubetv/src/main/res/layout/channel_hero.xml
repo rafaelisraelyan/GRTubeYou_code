@@ -72,7 +72,24 @@
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:translationY="-20dp"
-        android:paddingBottom="20dp">
+        android:paddingBottom="20dp"
+        android:id="@+id/channel_hero_identity">
+
+        <!--
+          GRTubeYou: THIS row is hidden when the page has neither a name nor a header, and the id
+          belongs HERE and not on the text column inside it.
+
+          The first attempt put it on the column, and that was wrong in a way only a failure could
+          show: with the column hidden the avatar stayed, and the avatar is what carries this row's
+          height, so the 160px of blank beside it stayed too. Reported on a real device as a banner,
+          an avatar and an empty band. The fix had been written, reviewed, committed and announced,
+          and it had never been exercised - because on the machine it was written on the data always
+          arrived, and the row was visible, and every screenshot looked right.
+
+          So the avatar is the reason for the id, not an afterthought: anything that empties this row
+          has to take the avatar with it, or there is still a band of dead space where the name
+          should have been.
+        -->
 
         <!-- Circular, and clipped in ChannelHeroPresenter the same way the channel pill's avatar
              is clipped: a fixed box plus an oval outline. minSdk is 21, which is where
@@ -95,25 +112,9 @@
             android:layout_weight="1"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:id="@+id/channel_hero_identity"
             android:layout_marginStart="@dimen/channel_hero_gap"
             android:layout_marginEnd="@dimen/channel_hero_gap"
             android:gravity="center_vertical">
-
-        <!--
-          GRTubeYou: this row is HIDDEN entirely when the page has neither a name nor a header, and
-          that is the point of it carrying an id.
-
-          Measured on a real device, with the web request coming back empty: a banner, an avatar and
-          then an empty band as tall as the avatar, with nothing in it, and no name. It read as a
-          broken page rather than as a page that had not finished loading - and a band of dead space
-          is the one thing on this screen that cannot be mistaken for a layout that works.
-
-          The row is kept as a whole rather than its children individually, because the height is the
-          avatar's: with the name and the counts hidden there was still 160px of avatar box reserved
-          beside them, so hiding the text alone changed nothing you could see. When the request
-          lands the row comes back with all of it.
-        -->
 
             <!--
               GRTubeYou: the description and the links live in the identity column, under the

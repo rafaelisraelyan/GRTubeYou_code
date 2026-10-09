@@ -554,8 +554,24 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
                     }
 
                     if (info == null) {
+                        // GRTubeYou: say so out loud.
+                        //
+                        // A failed read and a channel YouTube did not describe look IDENTICAL on
+                        // screen - no tabs, no header, no name - and that is not an accident of my
+                        // own observation, it is what the code does: both leave the previous values
+                        // in place. Two reports came in saying the page was empty, and neither the
+                        // reports nor the screenshots could say which case had happened.
+                        //
+                        // This is the line that makes the next one answerable, and it is why it logs
+                        // the CHANNEL ID as well: "no header" is a different bug for a channel that
+                        // has one on the website than for one that does not.
+                        Log.d(TAG, "loadChannelPageInfo: no readable page info for channel %s", channelId);
                         return;
                     }
+
+                    Log.d(TAG, "loadChannelPageInfo: channel %s, tabs=%s, header=%s", channelId,
+                            info.getTabs() != null ? String.valueOf(info.getTabs().size()) : "null",
+                            info.getHeader() != null && !info.getHeader().isEmpty() ? "yes" : "no");
 
                     // The two halves are applied SEPARATELY, and each one keeps what it had when the
                     // response carries nothing for it. That is deliberate and it is the reason the
