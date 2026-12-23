@@ -782,8 +782,12 @@
     <!-- GRTubeYou: сообщение об ошибке -->
     <string name="settings_bug_report" translatable="false">Сообщить об ошибке</string>
     <string name="bug_report">Сообщить об ошибке</string>
-    <string name="bug_report_hint">Опишите, что сломалось. Лог и сведения о приставке прикрепляются сами.</string>
-    <string name="bug_report_sending">Собираем лог и отправляем…</string>
+    <string name="bug_report_hint">Опишите проблему. Перед отправкой вы увидите отчёт.</string>
+    <string name="bug_report_preview">Проверьте отчёт</string>
+    <string name="bug_report_add_details">Добавить данные устройства</string>
+    <string name="bug_report_remove_details">Убрать данные устройства</string>
+    <string name="bug_report_send">Отправить</string>
+    <string name="bug_report_sending">Отправляем отчёт…</string>
     <string name="bug_report_sent">Спасибо, отчёт отправлен</string>
     <string name="bug_report_sent_truncated">Спасибо, отчёт отправлен. Лог был слишком длинным, поэтому он сокращён</string>
     <string name="bug_report_failed">Не удалось отправить отчёт: %1$s</string>

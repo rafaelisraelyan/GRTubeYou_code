@@ -72,8 +72,8 @@ public class PlayerSettingsMenuController extends BasePlayerController {
         // onButtonClicked already fans out to all listeners, which is the same path
         // the row buttons take, so behaviour cannot drift from it.
         addItem(R.string.action_video_speed, R.id.action_video_speed, true);
-        addItem(R.string.lb_playback_controls_closed_captioning_enable, R.id.lb_control_closed_captioning, false);
-        addItem(R.string.repeat_mode_all, R.id.action_repeat, false);
+        addItem(R.string.action_subtitles, R.id.lb_control_closed_captioning, true);
+        addItem(R.string.action_repeat_mode, R.id.action_repeat, true);
         addItem(R.string.action_video_info, R.id.action_info, false);
         addItem(R.string.screen_dimming, R.id.action_screen_dimming, false);
         addItem(R.string.action_search, R.id.action_search, false);
@@ -84,7 +84,7 @@ public class PlayerSettingsMenuController extends BasePlayerController {
         addItem(R.string.run_in_background, R.id.action_pip, false);
         addItem(R.string.open_chat, R.id.action_chat, false);
         addItem(R.string.action_playback_queue, R.id.action_playback_queue, false);
-        addItem(R.string.player_tweaks, R.id.action_video_stats, false);
+        addItem(R.string.action_video_stats, R.id.action_video_stats, false);
 
         // One category per row, TYPE_SINGLE_BUTTON: this dialog cannot render
         // several values inside one category (see the button-list note in
@@ -100,10 +100,7 @@ public class PlayerSettingsMenuController extends BasePlayerController {
 
     /**
      * @param longClick the entry means "open the picker for this" rather than
-     *                  "press the button once". Only the speed button needs it: a
-     *                  short press on the row toggles the stored speed, while the
-     *                  long press opens the list - and from a menu, the list is
-     *                  what the entry is obviously asking for.
+     *                  "press the button once". Speed, subtitles and playback mode have pickers.
      */
     private void addItem(int titleRes, int buttonId, boolean longClick) {
         mItems.add(UiOptionItem.from(getContext().getString(titleRes), option -> {
@@ -130,10 +127,16 @@ public class PlayerSettingsMenuController extends BasePlayerController {
         // fighting for the D-pad - the new one was swallowed and the screen looked
         // like nothing had happened.
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (getPlayer() == null || mainController != getMainController()) {
+                return;
+            }
             if (longClick) {
                 mainController.onButtonLongClicked(buttonId, 0);
             } else {
-                mainController.onButtonClicked(buttonId, 0);
+                PlayerUIController ui = getController(PlayerUIController.class);
+                if (ui != null) {
+                    mainController.onButtonClicked(buttonId, ui.menuButtonState(buttonId));
+                }
             }
         }, DIALOG_SWAP_DELAY_MS);
     }

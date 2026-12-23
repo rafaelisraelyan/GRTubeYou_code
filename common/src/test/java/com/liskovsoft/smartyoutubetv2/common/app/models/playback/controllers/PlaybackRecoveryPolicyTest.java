@@ -118,4 +118,35 @@ public class PlaybackRecoveryPolicyTest {
         assertEquals("the same limit, so a shared counter is meaningful",
                 PlaybackRecoveryPolicy.MAX_ATTEMPTS, viaFormatError);
     }
+
+    @Test
+    public void reloadsShareAttemptsUntilTheVideoChanges() {
+        PlaybackRecoveryPolicy.Budget budget = new PlaybackRecoveryPolicy.Budget();
+        for (int i = 0; i < 3; i++) {
+            budget.open("a");
+            assertTrue(budget.tryAcquire());
+        }
+        budget.open("a");
+        assertFalse(budget.tryAcquire());
+        budget.open(null);
+        assertFalse(budget.tryAcquire());
+        budget.open("b");
+        assertTrue(budget.tryAcquire());
+    }
+
+    @Test
+    public void onlySustainedPlaybackWithProgressRestoresAttempts() {
+        PlaybackRecoveryPolicy.Budget budget = new PlaybackRecoveryPolicy.Budget();
+        budget.open("a");
+        assertTrue(budget.tryAcquire());
+        budget.playing(0, 0);
+        budget.interrupted(29_999, 29_999);
+        budget.playing(30_000, 30_000);
+        budget.interrupted(61_000, 30_000);
+        assertEquals(1, budget.attempts());
+        budget.playing(70_000, 30_000);
+        budget.playing(99_000, 59_000);
+        budget.interrupted(100_000, 60_000);
+        assertEquals(0, budget.attempts());
+    }
 }

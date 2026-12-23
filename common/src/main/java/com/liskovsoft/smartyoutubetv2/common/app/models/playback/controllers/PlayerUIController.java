@@ -292,6 +292,20 @@ public class PlayerUIController extends BasePlayerController {
         }
     }
 
+    // The corresponding row buttons may be hidden, so read the underlying state.
+    int menuButtonState(int buttonId) {
+        if (buttonId == R.id.action_video_stats) {
+            return mDebugViewEnabled ? PlayerUI.BUTTON_ON : PlayerUI.BUTTON_OFF;
+        }
+        if (buttonId == R.id.action_screen_dimming) {
+            boolean enabled = getPlayerTweaksData().getScreenOffTimeoutSec() > 0
+                    ? getPlayerTweaksData().isScreenOffTimeoutEnabled()
+                    : getPlayerTweaksData().isBootScreenOffEnabled();
+            return enabled ? PlayerUI.BUTTON_ON : PlayerUI.BUTTON_OFF;
+        }
+        return PlayerUI.BUTTON_OFF; // Remaining short presses are commands.
+    }
+
     private void onDebugInfoClicked(int buttonState) {
         if (getPlayer() == null) {
             return;

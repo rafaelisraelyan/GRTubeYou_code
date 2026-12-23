@@ -1,6 +1,7 @@
 package com.liskovsoft.smartyoutubetv2.common.app.models.playback.controllers;
 
 import android.annotation.SuppressLint;
+import android.os.SystemClock;
 
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.helpers.MessageHelpers;
@@ -25,13 +26,11 @@ public class ErrorFixerController extends BasePlayerController implements OnLong
     private final BufferingDetector mBufferingDetector = new BufferingDetector(this);
     private VideoLoaderController mVideoLoaderController;
 
-    /**
-     * GRTubeYou: recovery attempts made for the CURRENT video.
-     *
-     * <p>Reset together with the buffering statistics in {@link #onNewVideo(Video)}, so a blip on
-     * one video does not spend the budget of the next.
-     */
-    private int mRecoveryAttempts;
+    private PlaybackRecoveryPolicy.Budget mBudget = new PlaybackRecoveryPolicy.Budget();
+
+    private void interruptPlayback() {
+        mBudget.interrupted(SystemClock.elapsedRealtime(), getPlayer() == null ? -1 : getPlayer().getPositionMs());
+    }
 
     @Override
     public void onInit() {
@@ -60,17 +59,17 @@ public class ErrorFixerController extends BasePlayerController implements OnLong
      * </ul>
      */
     private boolean tryRecovery(String reason) {
-        if (!PlaybackRecoveryPolicy.mayRetry(mRecoveryAttempts)) {
+        interruptPlayback();
+        if (!mBudget.tryAcquire()) {
             Log.e(TAG, "Giving up after %d recovery attempts (%s). Leaving the player as it is.",
-                    mRecoveryAttempts, reason);
+                    mBudget.attempts(), reason);
             MessageHelpers.showLongMessage(getContext(),
                     getContext().getString(R.string.msg_playback_recovery_failed));
             return false;
         }
 
-        mRecoveryAttempts++;
         Log.d(TAG, "Recovery attempt %d of %d (%s)",
-                mRecoveryAttempts, PlaybackRecoveryPolicy.MAX_ATTEMPTS, reason);
+                mBudget.attempts(), PlaybackRecoveryPolicy.MAX_ATTEMPTS, reason);
         return true;
     }
 
@@ -133,11 +132,13 @@ public class ErrorFixerController extends BasePlayerController implements OnLong
 
     @Override
     public void onBuffering() {
+        interruptPlayback();
         mBufferingDetector.onStartBuffering();
     }
 
     @Override
     public void onSeekEnd() {
+        interruptPlayback();
         mBufferingDetector.reset();
         // Needed to detect additional buffering (e.g. hanged clients).
         // Don't worry this event will be canceled by subsequent onPlay() or onPause() if everything is ok.
@@ -146,30 +147,33 @@ public class ErrorFixerController extends BasePlayerController implements OnLong
 
     @Override
     public void onPlay() {
+        if (getPlayer() != null) {
+            mBudget.playing(SystemClock.elapsedRealtime(), getPlayer().getPositionMs());
+        }
         mBufferingDetector.onStopBuffering();
     }
 
     @Override
     public void onPause() {
+        interruptPlayback();
         mBufferingDetector.onStopBuffering();
     }
 
     @Override
     public void onNewVideo(Video item) {
-        // GRTubeYou: the recovery budget is per video. A network blip during one video must not
-        // spend what the next one gets, or the first video a viewer opens after reconnecting is
-        // the one that gets no fixes at all.
-        mRecoveryAttempts = 0;
+        mBudget.open(item == null ? null : item.videoId);
         mBufferingDetector.start();
     }
 
     @Override
     public void onFinish() {
+        mBudget = new PlaybackRecoveryPolicy.Budget();
         mBufferingDetector.reset();
     }
 
     @Override
     public void onEngineReleased() {
+        interruptPlayback();
         mBufferingDetector.reset();
     }
 
