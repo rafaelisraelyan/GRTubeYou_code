@@ -22,9 +22,7 @@ package com.liskovsoft.smartyoutubetv2.common.app.models.playback.controllers;
  * left with a screen that appeared to hang, and no error saying why. A fix that cannot succeed -
  * there is no network - was being attempted without bound.
  *
- * <p>The bound is per video, not per app run, because a genuine network blip mid-playback should
- * be recoverable and the counter must not survive into the next video. {@link #reset()} is called
- * from the same place the buffering statistics are reset, so the two cannot drift apart.
+ * <p>Retries are shared across reloads until playback stabilizes or the video changes.
  */
 public final class PlaybackRecoveryPolicy {
     /**
@@ -48,6 +46,49 @@ public final class PlaybackRecoveryPolicy {
      */
     public static final int MAX_ATTEMPTS = 3;
 
+    static final class Budget {
+        private static final long STABLE_MS = 30_000;
+        private String videoId;
+        private int attempts;
+        private long playingSince = -1;
+        private long startPosition;
+
+        void open(String id) {
+            // Reload dispatches onNewVideo even when the video has not changed.
+            if (id != null && !id.isEmpty() && !id.equals(videoId)) {
+                attempts = 0;
+                videoId = id;
+            }
+            playingSince = -1;
+        }
+
+        void playing(long now, long position) {
+            if (playingSince < 0) {
+                playingSince = now;
+                startPosition = position;
+            }
+        }
+
+        void interrupted(long now, long position) {
+            if (playingSince >= 0 && now - playingSince >= STABLE_MS && position > startPosition) {
+                attempts = 0;
+            }
+            playingSince = -1;
+        }
+
+        boolean tryAcquire() {
+            if (!mayRetry(attempts)) {
+                return false;
+            }
+            attempts++;
+            return true;
+        }
+
+        int attempts() {
+            return attempts;
+        }
+    }
+
     private PlaybackRecoveryPolicy() {
     }
 
@@ -56,7 +97,7 @@ public final class PlaybackRecoveryPolicy {
      */
     public static Action decide(int attemptsSoFar) {
         // >= rather than ==: a counter that somehow overran must still stop, not loop.
-        return attemptsSoFar + 1 > MAX_ATTEMPTS ? Action.GIVE_UP : Action.RETRY;
+        return attemptsSoFar >= MAX_ATTEMPTS ? Action.GIVE_UP : Action.RETRY;
     }
 
     /** Whether one more attempt is allowed. The same rule as {@link #decide(int)}, as a question. */

@@ -45,7 +45,8 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
     /** GRTubeYou: the in-flight subscribe request from the channel hero's button, so a
      *  second press cancels the first instead of stacking two calls. */
     private Disposable mSubscribeAction;
-    private int mSortIdx;
+    private int mSortIdx = -1;
+    private Disposable mSortRequest;
     /**
      * GRTubeYou: the sorting options of the open channel's Videos tab, for the pills on the page.
      * Empty until they arrive, and empty for good on a tab that has none - in which case the pills
@@ -297,7 +298,9 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
         // loadChannelHeader catches that too; this avoids spending the request at all.
         RxHelper.disposeActions(mUpdateAction, mScrollAction, mSortingAction, mSubscribeAction, mPageInfoAction);
         getServiceManager().disposeActions();
-        mSortIdx = 0;
+        RxHelper.disposeActions(mSortRequest);
+        mSortOptions.clear();
+        mSortIdx = -1;
         mBrowseProcessor.dispose();
     }
 
@@ -742,7 +745,9 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
 
         int index = mSortOptions.indexOf(option);
 
-        applySorting(index, option);
+        if (index >= 0) {
+            applySorting(index, option);
+        }
     }
 
     private void applySorting(int index, MediaGroup group) {
@@ -750,9 +755,10 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
             return;
         }
 
+        RxHelper.disposeActions(mSortRequest);
         Observable<MediaGroup> continuation = getContentService().continueGroupObserve(group);
 
-        Disposable result = continuation.subscribe(mediaGroup -> {
+        mSortRequest = continuation.subscribe(mediaGroup -> {
             if (getView() == null) {
                 return;
             }
@@ -761,10 +767,15 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
             replace.setId(144);
             replace.setPosition(0);
             replace.setAction(VideoGroup.ACTION_REPLACE);
-            getView().update(replace);
-            //getView().setPosition(1);
+            if (replace.isEmpty()) {
+                return;
+            }
             mSortIdx = index;
-        });
+            getView().update(replace);
+            if (getView() != null) {
+                getView().onSortingOptionsChanged();
+            }
+        }, error -> Log.e(TAG, "applySorting error: %s", error.getMessage()));
     }
 
     public boolean onSearchSubmit(String query) {

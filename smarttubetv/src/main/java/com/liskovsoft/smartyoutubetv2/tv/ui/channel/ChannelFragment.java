@@ -566,7 +566,6 @@ public class ChannelFragment extends Fragment implements ChannelView {
 
     private void onSortSelected(MediaGroup option) {
         mChannelPresenter.onSortSelected(option);
-        mountHero();
     }
 
     @Override
