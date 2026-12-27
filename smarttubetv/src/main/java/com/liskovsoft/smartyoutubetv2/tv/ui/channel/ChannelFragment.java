@@ -414,6 +414,7 @@ public class ChannelFragment extends Fragment implements ChannelView {
     @Override
     public void onDestroyView() {
         mContentZone.getViewTreeObserver().removeOnGlobalFocusChangeListener(mFocusListener);
+        mHeroHolder = null;
         super.onDestroyView();
     }
 
@@ -471,7 +472,12 @@ public class ChannelFragment extends Fragment implements ChannelView {
         ChannelPills pills = new ChannelPills();
         pills.titles = titles;
         pills.selectedIndex = mChannelPresenter.getSelectedTabIndex();
-        pills.onPillClicked = mChannelPresenter::onChannelTabSelected;
+        pills.onPillClicked = index -> {
+            if (index != mChannelPresenter.getSelectedTabIndex() ||
+                    mContentAdapter == null || mContentAdapter.size() == 0) {
+                mChannelPresenter.onChannelTabSelected(index);
+            }
+        };
         // GRTubeYou: text with a rule, not a chip. See ChannelPills.Style.
         pills.style = ChannelPills.Style.TAB;
         return pills;

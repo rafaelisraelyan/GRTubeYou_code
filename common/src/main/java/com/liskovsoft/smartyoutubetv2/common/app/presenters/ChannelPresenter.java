@@ -161,7 +161,7 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
 
     @Override
     public boolean hasPendingActions() {
-        return RxHelper.isAnyActionRunning(mScrollAction, mUpdateAction);
+        return RxHelper.isAnyActionRunning(mScrollAction, mUpdateAction, mPageInfoAction, mSortRequest);
     }
 
     public static boolean canOpenChannel(Video item) {
@@ -341,9 +341,7 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
     }
 
     private void continueGroup(VideoGroup group) {
-        boolean scrollInProgress = mScrollAction != null && !mScrollAction.isDisposed();
-
-        if (scrollInProgress) {
+        if (RxHelper.isAnyActionRunning(mScrollAction, mSortRequest)) {
             return;
         }
 
@@ -352,8 +350,7 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
             return;
         }
 
-        if (group == null) {
-            Log.e(TAG, "Can't continue group. The group is null.");
+        if (group == null || TextUtils.isEmpty(group.getNextPageKey())) {
             return;
         }
 
@@ -376,7 +373,11 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
                                 getView().showProgressBar(false);
                             }
                         },
-                        () -> getView().showProgressBar(false)
+                        () -> {
+                            if (getView() != null) {
+                                getView().showProgressBar(false);
+                            }
+                        }
                 );
     }
 
@@ -577,6 +578,10 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
     }
 
     public void onChannelTabSelected(int index) {
+        // OK may arrive after the focus timer has started loading the same tab.
+        if (index == mSelectedTabIndex && RxHelper.isAnyActionRunning(mPageInfoAction)) {
+            return;
+        }
         if (index >= 0 && index < mChannelTabs.size()) {
             loadPage(index);
         }
@@ -616,6 +621,10 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
         }
 
         RxHelper.disposeActions(mSortRequest, mScrollAction);
+        // A cancelled pagination request never runs its completion handler.
+        if (getView() != null) {
+            getView().showProgressBar(false);
+        }
         Observable<MediaGroup> continuation = getContentService().continueGroupObserve(group);
 
         mSortRequest = continuation.subscribe(mediaGroup -> {
