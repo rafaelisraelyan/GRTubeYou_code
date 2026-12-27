@@ -252,20 +252,23 @@ public class VideoLoaderController extends BasePlayerController {
 
         // Fix no progress on next video (the engine may still buffering a bit)
         //getPlayer().showProgressBar(true);
-        Utils.post(mShowProgressBar);
         disposeActions();
+        Utils.post(mShowProgressBar);
 
         ServiceManager service = YouTubeServiceManager.instance();
         MediaItemService mediaItemManager = service.getMediaItemService();
         mFormatInfoAction = mediaItemManager.getFormatInfoObserve(video.videoId)
                 .subscribe(this::processFormatInfo,
                            error -> {
+                               Utils.removeCallbacks(mShowProgressBar);
+                               if (getPlayer() == null) return;
                                getPlayer().showProgressBar(false);
                                mErrorFixerController.runFormatErrorAction(error);
                            });
     }
 
     private void processFormatInfo(MediaItemFormatInfo formatInfo) {
+        Utils.removeCallbacks(mShowProgressBar);
         PlaybackView player = getPlayer();
 
         if (player == null || getVideo() == null) {
@@ -389,7 +392,7 @@ public class VideoLoaderController extends BasePlayerController {
     private void disposeActions() {
         MediaServiceManager.instance().disposeActions();
         RxHelper.disposeActions(mFormatInfoAction);
-        Utils.removeCallbacks(mReloadVideo, mLoadNext, mRestartEngine, mMetadataSync);
+        Utils.removeCallbacks(mReloadVideo, mLoadNext, mRestartEngine, mMetadataSync, mShowProgressBar);
     }
 
     public void restartEngine() {

@@ -25,37 +25,37 @@ public class PasswdURI {
         return mURI.getPort();
     }
 
-    public String getUsername() {
-        String authority = mURI.getAuthority();
-        String[] split = authority.split("@");
+    static String credentials(String user, String password) {
+        if (user == null || password == null) return "";
+        return encode(user) + ":" + encode(password) + "@";
+    }
 
-        String result = null;
-
-        if (split.length == 2) {
-            String[] split2 = split[0].split(":");
-
-            if (split2.length == 2) {
-                result = split2[0];
-            }
+    private static String encode(String text) {
+        try {
+            return java.net.URLEncoder.encode(text, "UTF-8").replace("+", "%20");
+        } catch (java.io.UnsupportedEncodingException impossible) {
+            throw new AssertionError(impossible);
         }
+    }
 
-        return result;
+    private String credential(int index) {
+        String raw = mURI.getRawUserInfo();
+        if (raw == null) return null;
+        String[] parts = raw.split(":", 2);
+        if (parts.length != 2) return null;
+        try {
+            // Existing settings may contain a literal plus.
+            return java.net.URLDecoder.decode(parts[index].replace("+", "%2B"), "UTF-8");
+        } catch (java.io.UnsupportedEncodingException impossible) {
+            throw new AssertionError(impossible);
+        }
+    }
+
+    public String getUsername() {
+        return credential(0);
     }
 
     public String getPassword() {
-        String authority = mURI.getAuthority();
-        String[] split = authority.split("@");
-        
-        String result = null;
-
-        if (split.length == 2) {
-            String[] split2 = split[0].split(":");
-
-            if (split2.length == 2) {
-                result = split2[1];
-            }
-        }
-
-        return result;
+        return credential(1);
     }
 }

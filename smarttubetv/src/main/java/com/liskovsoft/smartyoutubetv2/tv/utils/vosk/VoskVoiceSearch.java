@@ -2,6 +2,7 @@ package com.liskovsoft.smartyoutubetv2.tv.utils.vosk;
 
 import android.Manifest;
 import android.content.Context;
+import androidx.core.content.ContextCompat;
 import android.content.pm.PackageManager;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
@@ -18,7 +19,6 @@ import org.vosk.Model;
 import org.vosk.Recognizer;
 
 import java.io.File;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * GRTubeYou: offline Russian voice search, driven by the search bar's microphone
@@ -76,9 +76,9 @@ public class VoskVoiceSearch implements SpeechRecognitionCallback, VoskModelStor
     private final Context mContext;
     private final Callback mCallback;
     private final Handler mUi = new Handler(Looper.getMainLooper());
-    private final AtomicBoolean mRunning = new AtomicBoolean();
-
-    private Thread mWorker;
+    // Vosk's shared Model and AudioRecord must outlive the recognizer that uses them.
+    private static final Object SESSION_LOCK = new Object();
+    private volatile Thread mWorker;
     private AudioRecord mRecord;
     private Recognizer mRecognizer;
     private boolean mHeardSomething;
@@ -98,13 +98,13 @@ public class VoskVoiceSearch implements SpeechRecognitionCallback, VoskModelStor
         // Every branch is logged. A dead microphone button on a TV box is almost
         // always one of these four, and without a line saying which one there is
         // nothing to diagnose from.
-        if (mRunning.get()) {
+        if (mWorker != null) {
             Log.d(TAG, "mic pressed while already listening, stopping");
             stop();
             return;
         }
 
-        if (mContext.checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+        if (ContextCompat.checkSelfPermission(mContext, Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) {
             Log.d(TAG, "mic pressed, RECORD_AUDIO not granted yet");
             mCallback.onVoskNeedsPermission();
@@ -127,43 +127,44 @@ public class VoskVoiceSearch implements SpeechRecognitionCallback, VoskModelStor
     }
 
     private void start(final File modelDir) {
-        mRunning.set(true);
-        mHeardSomething = false;
-
         mWorker = new Thread(() -> {
-            try {
-                Model model = loadModel(modelDir);
+            synchronized (SESSION_LOCK) {
+                if (mWorker != Thread.currentThread()) return;
+                mHeardSomething = false;
+                try {
+                    Model model = loadModel(modelDir);
 
-                if (model == null) {
+                    if (model == null) {
+                        post(() -> mCallback.onVoskNothingHeard());
+                        return;
+                    }
+
+                    if (mWorker != Thread.currentThread()) return;
+                    mRecognizer = new Recognizer(model, SAMPLE_RATE);
+
+                    AudioRecord record = openMicrophone();
+
+                    if (record == null) {
+                        post(() -> mCallback.onVoskNoMicrophone());
+                        return;
+                    }
+
+                    mRecord = record;
+                    record.startRecording();
+                    if (mWorker == Thread.currentThread()) listen();
+                } catch (Exception e) {
+                    Log.w(TAG, "recognition failed: " + e);
                     post(() -> mCallback.onVoskNothingHeard());
-                    return;
+                } finally {
+                    releaseRecognizer();
                 }
-
-                mRecognizer = new Recognizer(model, SAMPLE_RATE);
-
-                AudioRecord record = openMicrophone();
-
-                if (record == null) {
-                    post(() -> mCallback.onVoskNoMicrophone());
-                    return;
-                }
-
-                mRecord = record;
-                record.startRecording();
-                listen(modelDir);
-            } catch (Exception e) {
-                Log.w(TAG, "recognition failed: " + e);
-                post(() -> mCallback.onVoskNothingHeard());
-            } finally {
-                release();
-                mRunning.set(false);
             }
         }, "vosk-recognizer");
 
         mWorker.start();
     }
 
-    private void listen(File modelDir) {
+    private void listen() {
         int bufferSize = Math.max(4096, AudioRecord.getMinBufferSize(
                 SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT) * 2);
         short[] buffer = new short[bufferSize / 2];
@@ -171,10 +172,14 @@ public class VoskVoiceSearch implements SpeechRecognitionCallback, VoskModelStor
         long startedAt = System.currentTimeMillis();
         long lastVoiceAt = startedAt;
 
-        while (mRunning.get() && System.currentTimeMillis() - startedAt < MAX_UTTERANCE_MS) {
+        while (mWorker == Thread.currentThread() && System.currentTimeMillis() - startedAt < MAX_UTTERANCE_MS) {
             int read = mRecord.read(buffer, 0, buffer.length);
 
-            if (read <= 0) {
+            if (read < 0) {
+                post(() -> mCallback.onVoskNoMicrophone());
+                return;
+            }
+            if (read == 0) {
                 continue;
             }
 
@@ -216,15 +221,11 @@ public class VoskVoiceSearch implements SpeechRecognitionCallback, VoskModelStor
         }
 
         // Timed out. Still flush, the model often has a complete phrase by now.
-        if (mRecognizer != null) {
-            String text = readResult(mRecognizer.getFinalResult());
-
-            if (!text.isEmpty()) {
-                post(() -> mCallback.onVoskFinal(text));
-            } else if (mHeardSomething) {
-                post(() -> mCallback.onVoskNothingHeard());
-            }
-        } else if (!mHeardSomething) {
+        if (mWorker != Thread.currentThread()) return;
+        String text = readResult(mRecognizer.getFinalResult());
+        if (!text.isEmpty()) {
+            post(() -> mCallback.onVoskFinal(text));
+        } else {
             post(() -> mCallback.onVoskNothingHeard());
         }
     }
@@ -327,7 +328,7 @@ public class VoskVoiceSearch implements SpeechRecognitionCallback, VoskModelStor
 
         try {
             JSONObject obj = new JSONObject(json);
-            String text = obj.optString("text", "");
+            String text = obj.optString("text", obj.optString("partial", ""));
 
             return text == null ? "" : text.trim();
         } catch (Exception e) {
@@ -336,24 +337,25 @@ public class VoskVoiceSearch implements SpeechRecognitionCallback, VoskModelStor
     }
 
     private void post(Runnable runnable) {
-        mUi.post(runnable);
+        Thread owner = Thread.currentThread();
+        mUi.post(() -> {
+            if (mWorker == owner) runnable.run();
+        });
     }
 
-    /** Stop listening. Safe to call when not listening. */
+    @Override
+    public void cancelRecognition() {
+        stop();
+    }
+
     public void stop() {
-        mRunning.set(false);
+        Thread owner = mWorker;
+        mWorker = null;
+        if (owner != null) owner.interrupt();
     }
 
-    /** Stop and drop the cached native model (the app is going away). */
     public void release() {
         stop();
-
-        if (mWorker != null) {
-            mWorker.interrupt();
-            mWorker = null;
-        }
-
-        releaseRecognizer();
     }
 
     private synchronized void releaseRecognizer() {

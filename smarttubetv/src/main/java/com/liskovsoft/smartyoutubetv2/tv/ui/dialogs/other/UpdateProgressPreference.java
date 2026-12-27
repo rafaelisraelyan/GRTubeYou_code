@@ -122,7 +122,11 @@ public class UpdateProgressPreference extends Preference implements UpdateProgre
                 int steps = mPercent * MAX_STEPS / 100;
                 // animate=true: without it the bar snaps between values, which
                 // looks broken when the transfer only ticks a few times a second.
-                bar.setProgress(steps, true);
+                if (android.os.Build.VERSION.SDK_INT >= 24) {
+                    bar.setProgress(steps, true);
+                } else {
+                    bar.setProgress(steps);
+                }
 
                 TextView percentView = (TextView) holder.findViewById(R.id.update_progress_percent);
                 if (percentView != null) {

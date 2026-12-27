@@ -660,7 +660,7 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
 
                         OkHttpManager.unhold();
                     },
-                    mGeneralData.isProxyEnabled()));
+                    proxyManager.isProxyEnabled()));
         }
     }
 

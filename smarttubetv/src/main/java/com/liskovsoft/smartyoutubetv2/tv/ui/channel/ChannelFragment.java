@@ -452,7 +452,6 @@ public class ChannelFragment extends Fragment implements ChannelView {
 
     private void onHeroSubscribeClicked(Video channel) {
         mChannelPresenter.onHeroSubscribe(channel);
-        mountHero();
     }
 
     @Nullable

@@ -63,8 +63,13 @@ public class ErrorFixerController extends BasePlayerController implements OnLong
         if (!mBudget.tryAcquire()) {
             Log.e(TAG, "Giving up after %d recovery attempts (%s). Leaving the player as it is.",
                     mBudget.attempts(), reason);
-            MessageHelpers.showLongMessage(getContext(),
-                    getContext().getString(R.string.msg_playback_recovery_failed));
+            String message = getContext().getString(R.string.msg_playback_recovery_failed);
+            if (getPlayer() != null) {
+                getPlayer().showProgressBar(false);
+                getPlayer().setTitle(message);
+                getPlayer().showOverlay(true);
+            }
+            MessageHelpers.showLongMessage(getContext(), message);
             return false;
         }
 
@@ -190,7 +195,9 @@ public class ErrorFixerController extends BasePlayerController implements OnLong
             return;
         }
 
-        applyEngineErrorAction(type, rendererIndex, error);
+        if (tryRecovery("engine error")) {
+            applyEngineErrorAction(type, rendererIndex, error);
+        }
     }
 
     private void applyEngineErrorAction(int type, int rendererIndex, Throwable error) {

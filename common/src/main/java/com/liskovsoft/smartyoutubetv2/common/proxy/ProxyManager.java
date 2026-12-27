@@ -40,6 +40,7 @@ public class ProxyManager {
     private final AppPrefs mPrefs;
     private Proxy mProxy;
     private boolean mEnabled;
+    private static boolean sProxyAuthenticatorInstalled;
 
     public ProxyManager(Context context) {
         mContext = context.getApplicationContext();
@@ -58,12 +59,10 @@ public class ProxyManager {
             return "";
         } else {
             PasswdInetSocketAddress proxyAddr = (PasswdInetSocketAddress) mProxy.address();
-            String usernameAndPasswd = "";
-            if (proxyAddr.getUsername() != null && proxyAddr.getPassword() != null) {
-                usernameAndPasswd = proxyAddr.getUsername() + ":" + proxyAddr.getPassword() + "@";
-            }
-            return mProxy.type().name().toLowerCase() + "://" + usernameAndPasswd + proxyAddr.getHostString()
-                    + ":" + proxyAddr.getPort();
+            String credentials = PasswdURI.credentials(proxyAddr.getUsername(), proxyAddr.getPassword());
+            String host = proxyAddr.getHostString();
+            if (host.contains(":") && !host.startsWith("[")) host = "[" + host + "]";
+            return mProxy.type().name().toLowerCase(java.util.Locale.ROOT) + "://" + credentials + host + ":" + proxyAddr.getPort();
         }
     }
 
@@ -165,20 +164,21 @@ public class ProxyManager {
         try {
             String proxyUriString = mPrefs.getWebProxyUri();
 
-            Log.d(TAG, "Web Proxy URI from preferences: \""
-                    + proxyUriString + "\"; " + mEnabled);
-            if (proxyUriString.isEmpty() || proxyUriString.equalsIgnoreCase(Proxy.Type.DIRECT.name())) {
+            if (proxyUriString == null || proxyUriString.isEmpty() || proxyUriString.equalsIgnoreCase(Proxy.Type.DIRECT.name())) {
                 mProxy = Proxy.NO_PROXY;
             }
             else {
                 PasswdURI proxyURI = new PasswdURI(proxyUriString);
-                mProxy = new Proxy(Proxy.Type.valueOf(proxyURI.getScheme().toUpperCase()),
+                if (proxyURI.getScheme() == null || proxyURI.getHost() == null || proxyURI.getPort() <= 0) {
+                    throw new IllegalArgumentException("Invalid proxy address");
+                }
+                mProxy = new Proxy(Proxy.Type.valueOf(proxyURI.getScheme().toUpperCase(java.util.Locale.ROOT)),
                         PasswdInetSocketAddress.createUnresolved(proxyURI.getHost(), proxyURI.getPort(), proxyURI.getUsername(), proxyURI.getPassword()));
             }
 
             mEnabled = mPrefs.isWebProxyEnabled();
         } catch (URISyntaxException | IllegalArgumentException e) {
-            Log.e(TAG, e);
+            Log.e(TAG, "Invalid stored proxy configuration");
             mProxy = Proxy.NO_PROXY;
             mEnabled = false; // invalid settings found. disable proxy.
         }
@@ -202,8 +202,6 @@ public class ProxyManager {
         mPrefs.setWebProxyUri(proxyUriString);
         mPrefs.setWebProxyEnabled(mEnabled);
         
-        Log.d(TAG, "Saved Web Proxy URI to preferences: "
-                + proxyUriString + "; Enabled: " + mEnabled);
     }
 
     /**
@@ -265,9 +263,19 @@ public class ProxyManager {
             Authenticator.setDefault(new Authenticator() {
                 @Override
                 protected PasswordAuthentication getPasswordAuthentication() {
+                    boolean proxyRequest = getRequestorType() == RequestorType.PROXY
+                            || (proxy.type() == Proxy.Type.SOCKS && "SOCKS5".equalsIgnoreCase(getRequestingProtocol()));
+                    if (!proxyRequest || proxyAddr.getPort() != getRequestingPort()
+                            || !proxyAddr.getHostString().equalsIgnoreCase(getRequestingHost())) {
+                        return null;
+                    }
                     return new PasswordAuthentication(username, password.toCharArray());
                 }
             });
+            sProxyAuthenticatorInstalled = true;
+        } else if (sProxyAuthenticatorInstalled) {
+            Authenticator.setDefault(null);
+            sProxyAuthenticatorInstalled = false;
         }
 
         switch (proxy.type()) {
@@ -342,13 +350,12 @@ public class ProxyManager {
                 if (clazz.getName().contains("ProxyChangeListener")) {
                     Method onReceiveMethod = clazz.getDeclaredMethod("onReceive", Context.class, Intent.class);
                     Intent intent = new Intent(android.net.Proxy.PROXY_CHANGE_ACTION);
-                    Object proxyInfo = createProxyChangeInfo(proxyAddr);
+                    Object proxyInfo = proxyAddr == null ? null : createProxyChangeInfo(proxyAddr);
                     intent.putExtra("android.intent.extra.PROXY_INFO", (Parcelable) proxyInfo);
                     onReceiveMethod.invoke(rec, appContext, intent);
                 }
             }
         }
-        Log.d(TAG, "Web Proxy set to: " + getProxyUriString());
         return true;
     }
 

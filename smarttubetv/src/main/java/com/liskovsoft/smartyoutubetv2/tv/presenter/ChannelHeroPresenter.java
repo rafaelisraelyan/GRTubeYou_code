@@ -1,6 +1,7 @@
 package com.liskovsoft.smartyoutubetv2.tv.presenter;
 
 import android.content.Context;
+import androidx.core.content.ContextCompat;
 import android.graphics.Outline;
 import android.graphics.drawable.GradientDrawable;
 import android.view.LayoutInflater;
@@ -483,11 +484,11 @@ public class ChannelHeroPresenter extends RowPresenter {
         int strokeColor = 0;
 
         if (isSubscribed) {
-            fill = context.getColor(R.color.channel_hero_subscribed_bg);
-            text = context.getColor(R.color.channel_hero_subscribed_text);
+            fill = ContextCompat.getColor(context, R.color.channel_hero_subscribed_bg);
+            text = ContextCompat.getColor(context, R.color.channel_hero_subscribed_text);
         } else {
-            fill = context.getColor(R.color.channel_hero_subscribe);
-            text = context.getColor(R.color.channel_hero_subscribe_text);
+            fill = ContextCompat.getColor(context, R.color.channel_hero_subscribe);
+            text = ContextCompat.getColor(context, R.color.channel_hero_subscribe_text);
         }
 
         if (hasFocus) {

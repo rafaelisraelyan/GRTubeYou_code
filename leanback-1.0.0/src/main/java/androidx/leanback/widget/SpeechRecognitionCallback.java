@@ -26,4 +26,7 @@ public interface SpeechRecognitionCallback {
      * Method invoked when speech recognition should be initiated.
      */
     void recognizeSpeech();
+
+    /** Cancel a recognition session when the user leaves the search bar. */
+    default void cancelRecognition() {}
 }

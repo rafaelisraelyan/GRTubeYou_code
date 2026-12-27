@@ -801,4 +801,6 @@
     <string name="channel_tab_videos">Видео</string>
     <string name="channel_hero_subscribe">Подписаться</string>
     <string name="channel_hero_subscribed">Вы подписаны</string>
+    <string name="channel_subscription_failed">Не удалось изменить подписку. Повторите попытку.</string>
+    <string name="msg_playback_recovery_failed">Не удалось загрузить видео. Проверьте подключение и повторите попытку.</string>
 </resources>

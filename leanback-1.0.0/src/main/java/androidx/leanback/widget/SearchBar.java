@@ -274,20 +274,23 @@ public class SearchBar extends RelativeLayout {
                         @Override
                         public void run() {
                             if (DEBUG) Log.v(TAG, "Delayed action handling (escape_north)");
-                            mSearchBarListener.onKeyboardDismiss(mSearchQuery);
+                            if (mSearchBarListener != null && isAttachedToWindow()) {
+                                mSearchBarListener.onKeyboardDismiss(mSearchQuery);
+                            }
                         }
                     }, 500);
                 } else if (EditorInfo.IME_ACTION_GO == action) {
                     if (DEBUG) Log.v(TAG, "Voice Clicked");
-                        hideNativeKeyboard();
-                        mHandler.postDelayed(new Runnable() {
-                            @Override
-                            public void run() {
-                                if (DEBUG) Log.v(TAG, "Delayed action handling (voice_mode)");
-                                mAutoStartRecognition = true;
-                                mSpeechOrbView.requestFocus();
-                            }
-                        }, 500);
+                    hideNativeKeyboard();
+                    mHandler.postDelayed(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (DEBUG) Log.v(TAG, "Delayed action handling (voice_mode)");
+                            if (!isAttachedToWindow()) return;
+                            mAutoStartRecognition = true;
+                            mSpeechOrbView.requestFocus();
+                        }
+                    }, 500);
                 } else {
                     handled = false;
                 }
@@ -575,7 +578,11 @@ public class SearchBar extends RelativeLayout {
 
         mRecognizing = false;
 
-        if (mSpeechRecognitionCallback != null || null == mSpeechRecognizer) return;
+        if (mSpeechRecognitionCallback != null) {
+            mSpeechRecognitionCallback.cancelRecognition();
+            return;
+        }
+        if (mSpeechRecognizer == null) return;
 
         mSpeechOrbView.showNotListening();
 
@@ -595,6 +602,12 @@ public class SearchBar extends RelativeLayout {
         mPermissionListener = listener;
     }
 
+    public void showRecognitionPreview(String text) {
+        if (mRecognizing) {
+            mSearchTextEditor.updateRecognizedText(text, (String) null);
+        }
+    }
+
     public void startRecognition() {
         if (DEBUG) Log.v(TAG, String.format("startRecognition (listening: %s, recognizing: %s)",
                 mListening, mRecognizing));
@@ -606,8 +619,8 @@ public class SearchBar extends RelativeLayout {
         if (mSpeechRecognitionCallback != null) {
             mSearchTextEditor.setText("");
             mSearchTextEditor.setHint("");
-            mSpeechRecognitionCallback.recognizeSpeech();
             mRecognizing = true;
+            mSpeechRecognitionCallback.recognizeSpeech();
             return;
         }
         if (null == mSpeechRecognizer) return;

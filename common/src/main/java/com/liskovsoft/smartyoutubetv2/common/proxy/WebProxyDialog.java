@@ -207,7 +207,6 @@ public class WebProxyDialog {
             if (proxy == null) {
                 appendStatusMessage(R.string.proxy_application_aborted);
             } else {
-                Log.d(TAG, "Saving proxy info: " + proxy);
                 mProxyManager.saveProxyInfoToPrefs(proxy, true);
                 // Proxy applied on dismiss
                 //mProxyManager.configureSystemProxy();
@@ -236,7 +235,6 @@ public class WebProxyDialog {
                 e.printStackTrace();
             }
             if (proxy != null) {
-                Log.d(TAG, "Saving proxy info: " + proxy);
                 // Proxy saved on OK button press
                 //mProxyManager.saveProxyInfoToPrefs(proxy, true);
                 mProxyManager.configureSystemProxy();

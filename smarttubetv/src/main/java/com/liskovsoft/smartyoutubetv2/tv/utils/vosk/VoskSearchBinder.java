@@ -46,11 +46,7 @@ public final class VoskSearchBinder {
         VoskVoiceSearch vosk = new VoskVoiceSearch(app, new VoskVoiceSearch.Callback() {
             @Override
             public void onVoskPartial(String text) {
-                // Feedback only. Submitting every partial would fire a search per
-                // syllable.
-                if (searchBar != null) {
-                    searchBar.setSearchQuery(text);
-                }
+                searchBar.showRecognitionPreview(text);
             }
 
             @Override
@@ -85,6 +81,7 @@ public final class VoskSearchBinder {
 
             @Override
             public void onVoskNeedsPermission() {
+                searchBar.stopRecognition();
                 // NOTE: `context`, not `app`. requestPermissions only exists on an Activity,
                 // so handing it the application context made the instanceof check below always
                 // fail - the permission was never actually requested, and the user was told it
@@ -98,6 +95,7 @@ public final class VoskSearchBinder {
 
             @Override
             public void onVoskModelStateChanged(VoskModelStore.State state) {
+                searchBar.stopRecognition();
                 switch (state) {
                     case READY:
                         // Do not start listening on our own - the user still has to

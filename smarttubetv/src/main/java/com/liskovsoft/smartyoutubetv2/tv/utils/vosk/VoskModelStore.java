@@ -94,6 +94,7 @@ public final class VoskModelStore {
     private static final ExecutorService sExecutor = Executors.newSingleThreadExecutor();
     private static boolean sReceiverRegistered;
     private static Listener sListener;
+    private static volatile State sState = State.ABSENT;
 
     private VoskModelStore() {
     }
@@ -104,7 +105,7 @@ public final class VoskModelStore {
 
     public static State getState(Context context) {
         if (!isModelPresent(context)) {
-            return State.ABSENT;
+            return sState == State.READY ? State.ABSENT : sState;
         }
 
         return State.READY;
@@ -152,31 +153,35 @@ public final class VoskModelStore {
             return;
         }
 
-        long existingId = prefs(context).getLong(KEY_DOWNLOAD_ID, -1L);
-
-        if (existingId != -1L && isDownloadAlive(context, existingId)) {
-            registerReceiver(context);
-            return;
-        }
-
         registerReceiver(context);
         fetchManifestAndStart(context);
     }
 
-    /** Explicit retry, for the settings row. */
     public static void retry(Context context) {
-        prefs(context).edit().remove(KEY_DOWNLOAD_ID).apply();
         registerReceiver(context);
         fetchManifestAndStart(context);
     }
-
-    // ------------------------------------------------------------------ internals
 
     private static void fetchManifestAndStart(Context context) {
         final Context app = context.getApplicationContext();
 
         sExecutor.execute(() -> {
             try {
+                if (isModelPresent(app)) return;
+                long existingId = prefs(app).getLong(KEY_DOWNLOAD_ID, -1L);
+                if (existingId != -1L) {
+                    int status = downloadStatus(app, existingId);
+                    if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                        onDownloadFinished(app, existingId);
+                        return;
+                    }
+                    if (status == DownloadManager.STATUS_PENDING || status == DownloadManager.STATUS_RUNNING
+                            || status == DownloadManager.STATUS_PAUSED) {
+                        publish(app, State.DOWNLOADING);
+                        return;
+                    }
+                    prefs(app).edit().remove(KEY_DOWNLOAD_ID).apply();
+                }
                 JSONObject model = readManifest();
                 String version = model.optString("version", null);
                 String url = model.optString("url", null);
@@ -262,20 +267,12 @@ public final class VoskModelStore {
         return dm.enqueue(request);
     }
 
-    private static boolean isDownloadAlive(Context context, long id) {
+    private static int downloadStatus(Context context, long id) {
         DownloadManager dm = (DownloadManager) context.getSystemService(Context.DOWNLOAD_SERVICE);
         DownloadManager.Query query = new DownloadManager.Query().setFilterById(id);
-
         try (Cursor cursor = dm.query(query)) {
-            if (cursor == null || !cursor.moveToFirst()) {
-                return false;
-            }
-
-            int status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
-
-            return status == DownloadManager.STATUS_PENDING || status == DownloadManager.STATUS_RUNNING;
-        } catch (Exception e) {
-            return false;
+            return cursor != null && cursor.moveToFirst()
+                    ? cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) : -1;
         }
     }
 
@@ -333,6 +330,7 @@ public final class VoskModelStore {
 
     private static void onDownloadFinished(final Context app, final long id) {
         sExecutor.execute(() -> {
+            if (prefs(app).getLong(KEY_DOWNLOAD_ID, -1L) != id) return;
             try {
                 DownloadManager dm = (DownloadManager) app.getSystemService(Context.DOWNLOAD_SERVICE);
                 DownloadManager.Query query = new DownloadManager.Query().setFilterById(id);
@@ -526,6 +524,7 @@ public final class VoskModelStore {
     }
 
     private static void publish(Context context, State state) {
+        sState = state;
         // Callbacks may touch the search bar, so stay on the main thread.
         new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
             if (sListener != null) {

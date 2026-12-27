@@ -12,6 +12,9 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.UiOptionItem
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.base.BasePresenter;
 import com.liskovsoft.smartyoutubetv2.common.proxy.PasswdInetSocketAddress;
+import com.liskovsoft.sharedutils.okhttp.OkHttpManager;
+import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerTweaksData;
 import com.liskovsoft.smartyoutubetv2.common.proxy.Proxy;
 import com.liskovsoft.smartyoutubetv2.common.proxy.ProxyManager;
 import com.liskovsoft.smartyoutubetv2.common.utils.SimpleEditDialog;
@@ -250,23 +253,18 @@ public class VpnProxySettingsPresenter extends BasePresenter<Void> {
     // ------------------------------------------------------------------ applying
 
     private void apply() {
-        if (mHost.isEmpty() || mPort <= 0) {
-            // Passing no proxy is the documented way to keep what is stored and
-            // only change the switch (ProxyManager: "if null, current proxy
-            // setting will be saved"). A switch that reads "on" with no server
-            // behind it is the same dead end the old web dialog was, so the stored
-            // state is kept but not enabled.
-            mProxyManager.saveProxyInfoToPrefs(null, false);
-            return;
+        boolean wasEnabled = mProxyManager.isProxyEnabled();
+        Proxy proxy = mHost.isEmpty() || mPort <= 0 ? null : new Proxy(mType,
+                PasswdInetSocketAddress.createUnresolved(mHost, mPort, mLogin, mPassword));
+        boolean enabled = mEnabled && proxy != null;
+        mProxyManager.saveProxyInfoToPrefs(proxy, enabled);
+        GeneralData.instance(getContext()).setProxyEnabled(enabled);
+        if (enabled) {
+            PlayerTweaksData.instance(getContext()).setPlayerDataSource(PlayerTweaksData.PLAYER_DATA_SOURCE_OKHTTP);
         }
-
-        Proxy proxy = new Proxy(mType, PasswdInetSocketAddress.createUnresolved(
-                mHost, mPort, mLogin, mPassword));
-
-        mProxyManager.saveProxyInfoToPrefs(proxy, mEnabled);
-
-        if (mEnabled) {
+        if (enabled || wasEnabled) {
             mProxyManager.configureSystemProxy();
+            OkHttpManager.unhold();
         }
     }
 

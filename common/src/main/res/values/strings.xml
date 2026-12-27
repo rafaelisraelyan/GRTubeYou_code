@@ -837,4 +837,5 @@
     <string name="channel_tab_videos">Videos</string>
     <string name="channel_hero_subscribe">Subscribe</string>
     <string name="channel_hero_subscribed">Subscribed</string>
+    <string name="channel_subscription_failed">Could not update subscription. Try again.</string>
 </resources>

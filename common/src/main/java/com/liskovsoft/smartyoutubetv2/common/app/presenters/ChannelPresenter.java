@@ -69,6 +69,7 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
      */
     private Disposable mPageInfoAction;
     private Video mChannel;
+    private int mOpenRequest;
 
     private interface OnChannelId {
         void onChannelId(String channelId);
@@ -120,9 +121,7 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
 
         // Destroy the cache only (!) when user pressed back (e.g. wants to explicitly kill the activity)
         // Otherwise keep the cache to easily restore in case activity is killed by the system.
-        mChannelId = null;
-        mPendingGroups.clear();
-        disposeActions();
+        resetChannel();
     }
 
     @Override
@@ -173,25 +172,37 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
     }
 
     public void openChannel(Video item) {
-        mChannel = item;
-        extractChannelId(item, this::openChannel);
+        int request = ++mOpenRequest;
+        extractChannelId(item, id -> {
+            if (request == mOpenRequest && id != null) {
+                item.channelId = id;
+                showChannel(id, item);
+            }
+        });
     }
 
     public void openChannel(String channelId) {
-        if (channelId == null) {
-            return;
+        if (channelId != null) {
+            showChannel(channelId, null);
         }
+    }
 
+    private void resetChannel() {
+        ++mOpenRequest;
         disposeActions();
-
-        mChannelId = channelId;
-
-        // GRTubeYou: the header belongs to a channel, so it cannot outlive the switch. Left in
-        // place it would paint the previous channel's banner and description over the new one
-        // for as long as the new request took.
+        RxHelper.disposeActions(mSubscribeAction);
+        mChannel = null;
+        mChannelId = null;
+        mPendingGroups.clear();
         mChannelHeader = null;
         mChannelTabs.clear();
         mSelectedTabIndex = -1;
+    }
+
+    private void showChannel(String channelId, Video channel) {
+        resetChannel();
+        mChannelId = channelId;
+        mChannel = channel;
 
         if (getView() != null) {
             loadPage(-1);
@@ -202,52 +213,51 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
         getViewManager().startView(ChannelView.class);
     }
 
-    /**
-     * GRTubeYou: the hero's subscribe button was pressed.
-     *
-     * <p>The same service call the long-press menu makes (VideoMenuPresenter.toggleSubscribe), and
-     * for the same reason: one implementation of "subscribe" in the app rather than two.
-     *
-     * <p>The "do not know yet" branch is taken from there too. Until metadata has loaded, an
-     * unsynced channel cannot be told apart from an unsubscribed one, and guessing would flip the
-     * wrong way - so metadata is fetched and the action retried against the real state.
-     *
-     * <p>The hero ROW is built by the fragment, not here: the row type lives in the TV module and
-     * this class is in common, and common cannot see it.
-     */
+    private boolean isCurrentChannel(Video channel) {
+        return channel != null && channel == mChannel && channel.channelId != null
+                && TextUtils.equals(channel.channelId, getChannelId());
+    }
+
     public void onHeroSubscribe(Video channel) {
-        if (channel == null || channel.channelId == null) {
+        if (!isCurrentChannel(channel) || RxHelper.isAnyActionRunning(mSubscribeAction)) {
             return;
         }
 
-        if (channel.isSynced || channel.isSubscribed || channel.isChannel()
-                || (!getSignInService().isSigned() && channel.channelId != null)) {
-            toggleSubscribe(channel);
+        MediaItemService service = YouTubeServiceManager.instance().getMediaItemService();
+        String id = channel.channelId;
+        Observable<Void> action;
+        if (channel.isSynced || channel.isSubscribed || channel.isChannel() || !getSignInService().isSigned()) {
+            action = subscriptionRequest(service, id, channel.isSubscribed);
         } else {
             MessageHelpers.showMessage(getContext(), getContext().getString(R.string.wait_data_loading));
-
-            MediaServiceManager.instance().loadMetadata(channel, metadata -> {
-                channel.sync(metadata);
-                toggleSubscribe(channel);
-            });
+            action = (channel.mediaItem != null ? service.getMetadataObserve(channel.mediaItem)
+                    : service.getMetadataObserve(channel.videoId, channel.getPlaylistId(), channel.playlistIndex, channel.playlistParams))
+                    .firstOrError().flatMapObservable(metadata -> {
+                        if (!isCurrentChannel(channel) || !TextUtils.equals(id, metadata.getChannelId())) {
+                            return Observable.error(new IllegalStateException("Channel changed"));
+                        }
+                        channel.sync(metadata);
+                        return subscriptionRequest(service, id, channel.isSubscribed);
+                    });
         }
+        mSubscribeAction = action.subscribe(ignored -> {}, error -> {
+            if (isCurrentChannel(channel)) {
+                MessageHelpers.showMessage(getContext(), getContext().getString(R.string.channel_subscription_failed));
+            }
+        }, () -> {
+            if (isCurrentChannel(channel) && TextUtils.equals(id, channel.channelId)) {
+                channel.isSubscribed = !channel.isSubscribed;
+                if (getView() != null) {
+                    getView().onChannelHeaderChanged();
+                }
+                MessageHelpers.showMessage(getContext(), getContext().getString(
+                        channel.isSubscribed ? R.string.subscribed_to_channel : R.string.unsubscribed_from_channel));
+            }
+        });
     }
 
-    private void toggleSubscribe(Video channel) {
-        RxHelper.disposeActions(mSubscribeAction);
-
-        MediaItemService mediaItemService = YouTubeServiceManager.instance().getMediaItemService();
-
-        Observable<Void> observable = channel.isSubscribed ?
-                mediaItemService.unsubscribeObserve(channel.channelId) :
-                mediaItemService.subscribeObserve(channel.channelId);
-
-        mSubscribeAction = RxHelper.execute(observable);
-
-        channel.isSubscribed = !channel.isSubscribed;
-
-        MessageHelpers.showMessage(getContext(), getContext().getString(
-                !channel.isSubscribed ? R.string.unsubscribed_from_channel : R.string.subscribed_to_channel));
+    private Observable<Void> subscriptionRequest(MediaItemService service, String id, boolean subscribed) {
+        return subscribed ? service.unsubscribeObserve(id) : service.subscribeObserve(id);
     }
 
     public String getChannelId() {
@@ -278,10 +288,8 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
     }
 
     private void disposeActions() {
-        // mHeaderAction is here so that switching channel or tab abandons a header still in flight rather
-        // than letting it land on a page it has nothing to do with. The channelId check inside
-        // loadChannelHeader catches that too; this avoids spending the request at all.
-        RxHelper.disposeActions(mUpdateAction, mScrollAction, mSubscribeAction, mPageInfoAction);
+        // Tab changes cancel page loads, but a subscription belongs to the whole channel.
+        RxHelper.disposeActions(mUpdateAction, mScrollAction, mPageInfoAction);
         getServiceManager().disposeActions();
         RxHelper.disposeActions(mSortRequest);
         mSortOptions.clear();
@@ -409,8 +417,7 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
         if (getView() != null) {
             getView().clear();
         }
-        mChannel = null;
-        mChannelId = null;
+        resetChannel();
     }
 
     private void extractChannelId(Video item, OnChannelId callback) {

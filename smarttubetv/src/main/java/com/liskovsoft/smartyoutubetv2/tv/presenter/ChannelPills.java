@@ -1,6 +1,7 @@
 package com.liskovsoft.smartyoutubetv2.tv.presenter;
 
 import android.content.Context;
+import androidx.core.content.ContextCompat;
 import android.graphics.drawable.GradientDrawable;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -117,11 +118,11 @@ public class ChannelPills {
         int strokeColor = 0;
 
         if (isSelected || (style == Style.TAB && hasFocus)) {
-            fill = context.getColor(R.color.channel_sort_selected_bg);
-            text = context.getColor(R.color.channel_sort_selected_text);
+            fill = ContextCompat.getColor(context, R.color.channel_sort_selected_bg);
+            text = ContextCompat.getColor(context, R.color.channel_sort_selected_text);
         } else {
-            fill = context.getColor(R.color.channel_sort_unselected_bg);
-            text = context.getColor(R.color.channel_sort_unselected_text);
+            fill = ContextCompat.getColor(context, R.color.channel_sort_unselected_bg);
+            text = ContextCompat.getColor(context, R.color.channel_sort_unselected_text);
         }
 
         if (hasFocus) {

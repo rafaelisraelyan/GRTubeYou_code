@@ -56,7 +56,7 @@
             android:paddingStart="@dimen/channel_card_avatar_text_gap"
             android:singleLine="true"
             android:ellipsize="end"
-            android:gravity="center_vertical"
+            android:gravity="start|center_vertical"
             android:textSize="@dimen/channel_card_text_size"
             android:textAlignment="textStart"/>
     </LinearLayout>

@@ -171,8 +171,9 @@ public class SplashPresenter extends BasePresenter<SplashView> {
     private void initProxy() {
         if (getContext() != null) {
             // Apply proxy config after global prefs but before starting networking.
-            if (GeneralData.instance(getContext()).isProxyEnabled()) {
-                new ProxyManager(getContext()).configureSystemProxy();
+            ProxyManager proxy = new ProxyManager(getContext());
+            if (proxy.isProxyEnabled()) {
+                proxy.configureSystemProxy();
             }
         }
     }

@@ -16,6 +16,7 @@ import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemMetadata;
 import com.liskovsoft.mediaserviceinterfaces.data.NotificationState;
 import com.liskovsoft.mediaserviceinterfaces.data.PlaylistInfo;
+import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.helpers.MessageHelpers;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.sharedutils.rx.RxHelper;
@@ -409,23 +410,27 @@ public class MediaServiceManager implements OnAccountChange {
         addRemoveFromWatchLaterPlaylist(video, false);
     }
 
+    static PlaylistInfo findWatchLater(List<PlaylistInfo> playlists) {
+        return Helpers.findFirst(playlists, item -> item != null && "WL".equals(item.getPlaylistId()));
+    }
+
     public void addRemoveFromWatchLaterPlaylist(Video video, boolean isAdd) {
-        if (video == null || !mSignInService.isSigned()) {
+        if (video == null || video.videoId == null || !mSignInService.isSigned()) {
             return;
         }
 
-        Disposable playlistsInfoAction = mItemService.getPlaylistsInfoObserve(video.videoId)
+        String videoId = video.videoId;
+        mItemService.getPlaylistsInfoObserve(videoId)
                 .subscribe(
                         videoPlaylistInfos -> {
-                            PlaylistInfo watchLater = videoPlaylistInfos.get(0);
+                            PlaylistInfo watchLater = findWatchLater(videoPlaylistInfos);
+                            if (watchLater == null) {
+                                Log.w(TAG, "Watch Later playlist unavailable");
+                                return;
+                            }
 
-                            // BUG: YT not marked Watch later as selected
-                            //if (watchLater.isSelected() == isAdd) {
-                            //    return;
-                            //}
-
-                            Observable<Void> editObserve = isAdd ? mItemService.addToPlaylistObserve(watchLater.getPlaylistId(), video.videoId)
-                                   : mItemService.removeFromPlaylistObserve(watchLater.getPlaylistId(), video.videoId);
+                            Observable<Void> editObserve = isAdd ? mItemService.addToPlaylistObserve(watchLater.getPlaylistId(), videoId)
+                                   : mItemService.removeFromPlaylistObserve(watchLater.getPlaylistId(), videoId);
 
                             RxHelper.execute(editObserve);
                         },
@@ -471,7 +476,8 @@ public class MediaServiceManager implements OnAccountChange {
      * Channels could be of two types: regular (usr channel) and playlist channel (contains single row, try search: 'Mon mix')
      */
     public static void chooseChannelPresenter(Context context, Video item) {
-        if (item.hasVideo() || item.hasReloadPageKey()) { // a channel item from Channels section
+        if (item == null) return;
+        if (item.hasVideo() || item.hasReloadPageKey() || (item.isChannel() && item.channelId != null)) {
             ChannelPresenter.instance(context).openChannel(item);
             return;
         }
@@ -488,6 +494,7 @@ public class MediaServiceManager implements OnAccountChange {
             }
 
             MediaGroup firstGroup = groups.get(0);
+            if (firstGroup == null) return;
             int type = firstGroup.getType();
 
             if (type == MediaGroup.TYPE_CHANNEL_UPLOADS) {
@@ -497,6 +504,10 @@ public class MediaServiceManager implements OnAccountChange {
                 }
                 // NOTE: Crashes RecycleView IndexOutOfBoundsException when doing add immediately after clear
                 Utils.postDelayed(() -> ChannelUploadsPresenter.instance(context).update(firstGroup), 100);
+            } else if (type == MediaGroup.TYPE_CHANNEL && item.channelId != null) {
+                if (atomicIndex.incrementAndGet() == 0) {
+                    ChannelPresenter.instance(context).openChannel(item);
+                }
             } else if (type == MediaGroup.TYPE_CHANNEL) {
                 if (atomicIndex.incrementAndGet() == 0) {
                     ChannelPresenter.instance(context).clear();
