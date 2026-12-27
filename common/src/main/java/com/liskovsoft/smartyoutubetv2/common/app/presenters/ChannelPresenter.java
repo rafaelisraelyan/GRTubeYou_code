@@ -4,7 +4,6 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.mediaserviceinterfaces.data.ChannelHeader;
-import com.liskovsoft.mediaserviceinterfaces.data.ChannelPageInfo;
 import com.liskovsoft.mediaserviceinterfaces.data.ChannelTab;
 import com.liskovsoft.mediaserviceinterfaces.MediaItemService;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
@@ -53,12 +52,9 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
      * are not shown at all rather than shown empty.
      */
     private final List<MediaGroup> mSortOptions = new ArrayList<>();
-    /** GRTubeYou: the in-flight request for those options, so a second channel cancels the first. */
-    private Disposable mSortingAction;
     /** GRTubeYou: the open channel's tabs, and which one is open. */
     private final List<ChannelTab> mChannelTabs = new ArrayList<>();
     private int mSelectedTabIndex = -1;
-    private Disposable mTabsAction;
     /**
      * GRTubeYou: what the channel says about itself. Null until the web-side request lands,
      * and null for good on a channel whose response carried none - the hero then falls back to what
@@ -102,8 +98,7 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
         super.onViewInitialized();
 
         if (mChannelId != null) {
-            getView().clear();
-            updateRows(obtainChannelObservable(mChannelId));
+            loadPage(-1);
         } else if (!mPendingGroups.isEmpty()) {
             getView().clear();
             for (List<MediaGroup> group : mPendingGroups) {
@@ -111,17 +106,6 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
             }
             mPendingGroups.clear();
         }
-
-        // GRTubeYou: the tabs and the sort options, loaded once, whichever route got us here.
-        //
-        // They were called inside the first branch only, and a channel opened from search results
-        // arrives by the second one - through mPendingGroups, not mChannelId. So on that path they
-        // were never requested at all, and the rows were not merely invisible: they were absent
-        // from the view tree, which is how it was found. A screenshot of a page whose tabs are
-        // missing cannot tell you whether they failed to load or failed to draw; the view hierarchy
-        // can, and it said channel_sort_container 0 and channel_hero_title 1.
-        loadChannelPageInfo();
-        loadSortingOptions();
     }
 
     @Override
@@ -206,10 +190,11 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
         // place it would paint the previous channel's banner and description over the new one
         // for as long as the new request took.
         mChannelHeader = null;
+        mChannelTabs.clear();
+        mSelectedTabIndex = -1;
 
         if (getView() != null) {
-            getView().clear();
-            updateRows(obtainChannelObservable(channelId));
+            loadPage(-1);
             // Fix double results. Prevent from doing the same in onViewInitialized()
             //mChannelId = null;
         }
@@ -266,7 +251,7 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
     }
 
     public String getChannelId() {
-        return mChannel != null && mChannel.channelId != null ? mChannel.channelId : mChannelId;
+        return mChannelId != null ? mChannelId : mChannel != null ? mChannel.channelId : null;
     }
 
     public void setChannelId(String channelId) {
@@ -296,7 +281,7 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
         // mHeaderAction is here so that switching channel or tab abandons a header still in flight rather
         // than letting it land on a page it has nothing to do with. The channelId check inside
         // loadChannelHeader catches that too; this avoids spending the request at all.
-        RxHelper.disposeActions(mUpdateAction, mScrollAction, mSortingAction, mSubscribeAction, mPageInfoAction);
+        RxHelper.disposeActions(mUpdateAction, mScrollAction, mSubscribeAction, mPageInfoAction);
         getServiceManager().disposeActions();
         RxHelper.disposeActions(mSortRequest);
         mSortOptions.clear();
@@ -317,6 +302,11 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
                         error -> {
                             Log.e(TAG, "updateRows error: %s", error.getMessage());
                             getView().showProgressBar(false);
+                },
+                () -> {
+                    if (getView() != null) {
+                        getView().showProgressBar(false);
+                    }
                         }
                  );
     }
@@ -470,122 +460,65 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
     }
 
     public void onSearchSettingsClicked() {
-        Observable<List<MediaGroup>> sorting = getContentService().getChannelSortingOptionsObserve(getChannelId());
-        Disposable result = sorting.subscribe(
-                items -> {
-                    AppDialogPresenter dialogPresenter = AppDialogPresenter.instance(getContext());
-                    List<OptionItem> options = new ArrayList<>();
-                    int idx = 0;
-                    for (MediaGroup group : items) {
-                        final int tempIdx = idx;
-                        options.add(UiOptionItem.from(group.getTitle(), item -> {
-                            //dialogPresenter.closeDialog();
-                            applySorting(tempIdx, group);
-                        }, mSortIdx == idx));
-                        idx++;
-                    }
-                    dialogPresenter.appendRadioCategory(getContext().getString(R.string.search_sorting), options);
-                    dialogPresenter.showDialog();
-                },
-                error -> Log.e(TAG, "onSearchSettingsClicked error: %s", error.getMessage())
-        );
-    }
-
-    /**
-     * GRTubeYou: follow the continuation that came with a sorting option and swap the channel's
-     * videos for the sorted ones.
-     *
-     * <p>One implementation, called from BOTH the long-press menu and the sort pills on the page.
-     * They are the same action - "show this channel's videos in this order" - and having them as
-     * two implementations would mean the row and the menu could disagree about what a click does.
-     *
-     * <p>The id 144 and position 0 are NOT arbitrary and NOT a guess: they are what the menu has
-     * always used, copied exactly so that choosing "Popular" from either place produces an identical
-     * screen. A different id would removeById a row that does not exist and leave the unsorted videos
-     * underneath the sorted ones.
-     */
-    /**
-     * GRTubeYou: fetch the sorting options once, so the page can show them straight away.
-     *
-     * <p>A failure here is swallowed on purpose and leaves the list empty. Sorting is a convenience,
-     * not the page: if this request fails the user should still get their videos, exactly as they
-     * did before this row existed. Logging it is enough - there is nothing to retry into, because
-     * the only retry the user can trigger is a press on a pill, and there are no pills without this.
-     */
-    /**
-     * GRTubeYou: fetch the channel's tabs.
-     *
-     * <p>A separate request from the videos, and that is not an oversight: the tabs only exist in
-     * the web client's response. The tv client returns a flat list of sections for a channel with
-     * no tab layer at all, so there is nothing to read them from on the call that loads the videos.
-     *
-     * <p>A failure leaves the list empty and the page simply has no tab row, which is what it did
-     * before this existed. Sorting and the videos do not depend on it.
-     */
-    /**
-     * GRTubeYou: fetch what the channel says about itself.
-     *
-     * <p>A separate request from the videos and from the tabs, and all three are needed: the tv
-     * client's response carries neither the tab layer nor a channel header, so both of those come
-     * from the web client, and the videos still have to come from the tv client to look the way this
-     * app expects. The header is not merged into the tabs call even though both fetch the same
-     * response, because they are wanted at different moments and one failing must not blank the other.
-     *
-     * <p>A failure leaves the previous header in place, which for a channel opened from search is
-     * nothing at all - the hero then keeps the name and counts it already had from the search card.
-     * That is the right failure: a banner that never loaded should not also cost the channel its name.
-     */
-    private void loadChannelPageInfo() {
-        // getChannelId(), not the field: it falls back to the channel the rows gave us,
-        // which is the only source of an id on the route where the page is opened from
-        // search results. Reading the field here would return null on exactly that route
-        // and quietly skip the load - the same bug one level down from where it was.
-        String channelId = getChannelId();
-
-        if (channelId == null) {
+        if (mSortOptions.isEmpty()) {
             return;
         }
+        AppDialogPresenter dialog = AppDialogPresenter.instance(getContext());
+        List<OptionItem> options = new ArrayList<>();
+        for (MediaGroup group : mSortOptions) {
+            options.add(UiOptionItem.from(group.getTitle(), item -> onSortSelected(group),
+                    mSortIdx == options.size()));
+        }
+        dialog.appendRadioCategory(getContext().getString(R.string.search_sorting), options);
+        dialog.showDialog();
+    }
 
-        RxHelper.disposeActions(mPageInfoAction);
-        mPageInfoAction = getContentService().getChannelPageInfoObserve(channelId).subscribe(
+    private void loadPage(int index) {
+        String channelId = getChannelId();
+        if (channelId == null || getView() == null) {
+            return;
+        }
+        String params = index < 0 ? null : mChannelTabs.get(index).getParams();
+        disposeActions();
+        mSelectedTabIndex = index;
+        getView().clear();
+        getView().onChannelTabsChanged();
+        getView().showProgressBar(true);
+        mPageInfoAction = getContentService().getChannelPageInfoObserve(channelId, params).subscribe(
                 info -> {
-                    // The view may have moved on to another channel while this was in flight.
-                    // Anything fetched for the previous channel would switch or relabel the wrong
-                    // page.
-                    if (!TextUtils.equals(channelId, getChannelId())) {
+                    if (getView() == null || !TextUtils.equals(channelId, getChannelId())) {
                         return;
                     }
-
-                    if (info == null) {
-                        // GRTubeYou: say so out loud.
-                        //
-                        // A failed read and a channel YouTube did not describe look IDENTICAL on
-                        // screen - no tabs, no header, no name - and that is not an accident of my
-                        // own observation, it is what the code does: both leave the previous values
-                        // in place. Two reports came in saying the page was empty, and neither the
-                        // reports nor the screenshots could say which case had happened.
-                        //
-                        // This is the line that makes the next one answerable, and it is why it logs
-                        // the CHANNEL ID as well: "no header" is a different bug for a channel that
-                        // has one on the website than for one that does not.
-                        Log.d(TAG, "loadChannelPageInfo: no readable page info for channel %s", channelId);
+                    if (index < 0) {
+                        applyTabs(info.getTabs());
+                        applyHeader(info.getHeader());
+                    }
+                    if (info.getGroups().isEmpty()) {
+                        onPageEmpty(channelId, index);
                         return;
                     }
-
-                    Log.d(TAG, "loadChannelPageInfo: channel %s, tabs=%s, header=%s", channelId,
-                            info.getTabs() != null ? String.valueOf(info.getTabs().size()) : "null",
-                            info.getHeader() != null && !info.getHeader().isEmpty() ? "yes" : "no");
-
-                    // The two halves are applied SEPARATELY, and each one keeps what it had when the
-                    // response carries nothing for it. That is deliberate and it is the reason the
-                    // request is shared rather than merged at the presenter: a channel with no
-                    // banner must not cost itself its tabs, and a channel YouTube did not describe
-                    // must not cost itself the name the card the user pressed already gave us.
-                    applyTabs(info.getTabs());
-                    applyHeader(info.getHeader());
+                    mSortOptions.addAll(info.getFilters());
+                    mSortIdx = mSortOptions.isEmpty() ? -1 : 0;
+                    getView().onSortingOptionsChanged();
+                    updateRows(info.getGroups());
                 },
-                error -> Log.e(TAG, "loadChannelPageInfo error: %s", error.getMessage())
-        );
+                error -> {
+                    Log.e(TAG, "loadPage: %s", error.getMessage());
+                    onPageEmpty(channelId, index);
+                });
+    }
+
+    private void onPageEmpty(String channelId, int index) {
+        if (getView() == null || !TextUtils.equals(channelId, getChannelId())) {
+            return;
+        }
+        if (index < 0) {
+            // Keep the TV fallback for channels without a readable WEB landing page.
+            updateRows(obtainChannelObservable(channelId));
+        } else {
+            getView().showProgressBar(false);
+            MessageHelpers.showMessage(getContext(), R.string.nothing_found);
+        }
     }
 
     private void applyTabs(List<ChannelTab> items) {
@@ -643,83 +576,10 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
         return mSelectedTabIndex;
     }
 
-    /**
-     * GRTubeYou: a tab pill was pressed.
-     *
-     * <p>The tab's own opaque parameter is what gets requested - YouTube has no tab id, only that
-     * string, and decoding or rebuilding it would silently load a different tab. It is carried on a
-     * Video purely as a carrier: getChannelObserve(MediaItem) already reads params from an item, so
-     * this reuses the public interface rather than adding a method that takes a String.
-     *
-     * <p>The rows are cleared first, because tabs show entirely different content - a grid of
-     * videos against a list of playlists - and leaving the old rows underneath would mix them.
-     * Clearing re-inserts the hero and the tab row, so the page does not lose its header.
-     *
-     * <p>The sort options are dropped rather than carried over: they belong to the tab that was
-     * open, and showing the previous tab's options over the new tab's content would offer a choice
-     * that sorts nothing. They are requested again for the new tab.
-     */
     public void onChannelTabSelected(int index) {
-        if (index < 0 || index >= mChannelTabs.size()) {
-            return;
+        if (index >= 0 && index < mChannelTabs.size()) {
+            loadPage(index);
         }
-
-        ChannelTab tab = mChannelTabs.get(index);
-        mSelectedTabIndex = index;
-
-        mSortOptions.clear();
-        mSortIdx = -1;
-
-        if (getView() == null) {
-            return;
-        }
-
-        getView().clear();
-        updateRows(getContentService().getChannelObserve(getChannelId(), tab.getParams()));
-        loadSortingOptions();
-
-        if (getView() != null) {
-            getView().onChannelTabsChanged();
-        }
-    }
-    private void loadSortingOptions() {
-        // getChannelId(), not the field: it falls back to the channel the rows gave us,
-        // which is the only source of an id on the route where the page is opened from
-        // search results. Reading the field here would return null on exactly that route
-        // and quietly skip the load - the same bug one level down from where it was.
-        String channelId = getChannelId();
-
-        if (channelId == null) {
-            return;
-        }
-        RxHelper.disposeActions(mSortingAction);
-        mSortingAction = getContentService().getChannelSortingOptionsObserve(channelId).subscribe(
-                items -> {
-                    // The view may have moved to another channel while the request was in flight.
-                    // Applying options fetched for the previous channel would sort the wrong videos,
-                    // so they are dropped rather than shown.
-                    if (!TextUtils.equals(channelId, getChannelId())) {
-                        return;
-                    }
-
-                    mSortOptions.clear();
-
-                    if (items != null) {
-                        for (MediaGroup item : items) {
-                            if (item != null) {
-                                mSortOptions.add(item);
-                            }
-                        }
-                    }
-
-                    mSortIdx = -1;
-
-                    if (getView() != null) {
-                        getView().onSortingOptionsChanged();
-                    }
-                },
-                error -> Log.e(TAG, "loadSortingOptions error: %s", error.getMessage())
-        );
     }
 
     /** GRTubeYou: the options for the sort row, empty when the open tab has none. */
@@ -755,7 +615,7 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
             return;
         }
 
-        RxHelper.disposeActions(mSortRequest);
+        RxHelper.disposeActions(mSortRequest, mScrollAction);
         Observable<MediaGroup> continuation = getContentService().continueGroupObserve(group);
 
         mSortRequest = continuation.subscribe(mediaGroup -> {
@@ -770,6 +630,8 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
             if (replace.isEmpty()) {
                 return;
             }
+            RxHelper.disposeActions(mScrollAction);
+            getView().showProgressBar(false);
             mSortIdx = index;
             getView().update(replace);
             if (getView() != null) {
@@ -780,7 +642,9 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
 
     public boolean onSearchSubmit(String query) {
         Observable<MediaGroup> search = getContentService().getChannelSearchObserve(getChannelId(), query);
-        Disposable result = search.subscribe(
+        RxHelper.disposeActions(mUpdateAction, mPageInfoAction, mScrollAction, mSortRequest);
+        getView().showProgressBar(false);
+        mUpdateAction = search.subscribe(
                 items -> {
                     if (getView() == null) {
                         return;
@@ -793,11 +657,15 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
                         return;
                     }
 
+                    RxHelper.disposeActions(mScrollAction);
+                    mSortOptions.clear();
+                    mSelectedTabIndex = -1;
+                    getView().onChannelTabsChanged();
                     update.setId(112);
                     update.setPosition(0);
                     update.setAction(VideoGroup.ACTION_REPLACE);
                     getView().update(update);
-                    getView().setPosition(1);
+                    getView().setPosition(0);
                 },
                 error -> Log.e(TAG, "onSearchSubmit error: %s", error.getMessage())
         );

@@ -834,6 +834,7 @@
          The existing subscribe_to_channel reads "Subscribe to the channel" / "Подписаться на
          канал", which is a sentence for a menu row and far too long for a pill. Duplicating the
          string rather than shortening the old one, because the menu keeps the sentence. -->
+    <string name="channel_tab_videos">Videos</string>
     <string name="channel_hero_subscribe">Subscribe</string>
     <string name="channel_hero_subscribed">Subscribed</string>
 </resources>

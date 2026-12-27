@@ -2,10 +2,12 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.channel;
 
 import android.os.Bundle;
 import android.view.LayoutInflater;
+import android.view.KeyEvent;
 import android.view.View;
+import android.widget.EditText;
 import android.view.ViewGroup;
 import androidx.annotation.NonNull;
-import androidx.recyclerview.widget.RecyclerView;
+import android.view.ViewTreeObserver;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.leanback.widget.OnItemViewClickedListener;
@@ -43,35 +45,7 @@ import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * GRTubeYou: the channel screen. STEP 1 of the rework - the shell.
- *
- * <p>WHAT CHANGED AND WHY THIS IS NOT A SUBCLASS OF MultipleRowsFragment ANY MORE.
- *
- * <p>The page used to be a {@code RowsSupportFragment}: the search bar, the hero and the videos were
- * all ROWS inside one scrolling container. On a rows fragment a row is a screen tall, which is
- * right for one row of videos and wrong for everything else - it meant three rows stood between the
- * top of the screen and the first video, and the header scrolled away with them.
- *
- * <p>The shell is now an ordinary non-scrolling LinearLayout (fragment_channel.xml) with three zones:
- * the search bar, the hero, and one content area carrying the leftover height. The first two are
- * fixed and never scroll. Only the third scrolls, so there is exactly one scroll container on the
- * screen and it cannot overlap the two above it - not because of an offset, but because it was
- * measured with weight=1.
- *
- * <p>HOW THE GRID IS WIRED, because it is not the obvious way round in this Leanback. Listeners and
- * the object adapter belong to the {@code VerticalGridPresenter}, not to the grid view:
- * {@code BaseGridView} here has no setOnItemViewClickedListener and no setAdapter at all, and
- * {@code ObjectAdapter} does not even extend {@code Adapter}. So the view is created by the
- * presenter, added to the zone, and the adapter is given to the presenter - which is exactly what
- * {@code GridFragment.updateAdapter()} does on the home screen. That file is the reference for every
- * line of it.
- *
- * <p>STEP 1 SCOPE, STATED PLAINLY. The videos still arrive as a {@code VideoGroup} and are shown in
- * a vertical grid, as in beta25 - step 3 turns that grid into one video per page. What step 1
- * changes is the shell: a fixed header, a fixed hero, one content area that cannot overlap them,
- * and no row measuring at all.
- */
+/** Channel tabs stay visible while the grid has focus. */
 public class ChannelFragment extends Fragment implements ChannelView {
     private static final String TAG = ChannelFragment.class.getSimpleName();
 
@@ -84,24 +58,8 @@ public class ChannelFragment extends Fragment implements ChannelView {
     private ViewGroup mHeroZone;
     private ViewGroup mContentZone;
 
-    /**
-     * GRTubeYou: how far the hero has been slid away, in pixels. Never negative and never more than
-     * the hero's own height.
-     *
-     * <p>Kept as a field rather than read back from {@code getTranslationY()} because the hero's
-     * height changes while the page is open - the tabs arrive, then the header from its own request -
-     * and the collapse has to be re-clamped against the NEW height. Clamping a stored value does
-     * that; re-deriving it from the current translation could not.
-     */
-    private int mHeroCollapse;
-
-    /**
-     * GRTubeYou: re-pads the grid whenever the hero's height changes. Added once, kept for the life
-     * of the fragment, because the hero grows more than once - the tabs arrive, then the header from
-     * its own request - and a one-shot listener would only ever catch the first of them.
-     */
-    @Nullable
-    private View.OnLayoutChangeListener mHeroLayoutListener;
+    private final ViewTreeObserver.OnGlobalFocusChangeListener mFocusListener =
+            (oldFocus, newFocus) -> updateHeaderVisibility();
 
     private Presenter.ViewHolder mHeaderHolder;
     private Presenter.ViewHolder mHeroHolder;
@@ -227,8 +185,31 @@ public class ChannelFragment extends Fragment implements ChannelView {
         // screen. That is what keeps the bar's height the bar's own.
         mHeaderHolder = mHeaderBinder.createRow(mHeaderZone);
         mHeaderZone.addView(mHeaderHolder.view);
+        // Sorting is available directly below the tabs.
+        mHeaderHolder.view.findViewById(R.id.search_settings_orb).setVisibility(View.GONE);
 
         mHeaderBinder.onBindViewHolder(mHeaderHolder, createHeaderCallback());
+
+        // On TV reaching the editor with the D-pad is separate from starting input.
+        EditText editor = mHeaderZone.findViewById(R.id.lb_search_text_editor);
+        if (android.os.Build.VERSION.SDK_INT >= 21) {
+            editor.setShowSoftInputOnFocus(false);
+        }
+        editor.setOnFocusChangeListener((v, focused) -> {
+            if (!focused) {
+                Helpers.hideKeyboard(v.getContext(), v);
+            }
+        });
+        editor.setOnKeyListener((v, key, event) -> {
+            if (key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                    Helpers.showKeyboardAlt(v.getContext(), v);
+                }
+                return true;
+            }
+            return false;
+        });
+        editor.setOnClickListener(v -> Helpers.showKeyboardAlt(v.getContext(), v));
     }
 
     private ChannelHeaderCallback createHeaderCallback() {
@@ -282,7 +263,36 @@ public class ChannelFragment extends Fragment implements ChannelView {
         }
 
         mHeroBinder.onBindViewHolder(mHeroHolder, createHeroRow());
-        syncHeroCollapse();
+        connectHeaderFocus();
+        updateHeaderVisibility();
+    }
+
+    private void connectHeaderFocus() {
+        View subscribe = mHeroZone.findViewById(R.id.channel_hero_subscribe);
+        ViewGroup tabs = mHeroZone.findViewById(R.id.channel_tabs_container);
+        boolean available = subscribe.getVisibility() == View.VISIBLE;
+        int selected = Math.max(0, mChannelPresenter.getSelectedTabIndex());
+        View target = tabs.getChildAt(selected);
+        for (int i = 0; i < tabs.getChildCount(); i++) {
+            View tab = tabs.getChildAt(i);
+            tab.setId(View.generateViewId());
+            tab.setNextFocusUpId(available ? subscribe.getId() : View.NO_ID);
+        }
+        int tabId = target != null ? target.getId() : View.NO_ID;
+        // Moving back up from a sort control should keep the current section open.
+        ViewGroup filters = mHeroZone.findViewById(R.id.channel_filters_container);
+        for (int i = 0; i < filters.getChildCount(); i++) {
+            filters.getChildAt(i).setNextFocusUpId(tabId);
+        }
+        subscribe.setNextFocusDownId(tabId);
+        if (mHeaderZone.getVisibility() == View.VISIBLE) {
+            subscribe.setNextFocusUpId(R.id.lb_search_text_editor);
+            int downId = available ? subscribe.getId() : tabId;
+            for (int id : new int[]{R.id.lb_search_text_editor, R.id.lb_search_bar_speech_orb,
+                    R.id.lb_search_bar_search_orb}) {
+                mHeaderZone.findViewById(id).setNextFocusDownId(downId);
+            }
+        }
     }
 
     private ChannelHeroCallback createHeroRow() {
@@ -364,10 +374,22 @@ public class ChannelFragment extends Fragment implements ChannelView {
                 ? (VerticalGridView) mGridHolder.view
                 : null;
 
+        if (mContentGrid != null) {
+            // The Leanback style reserves space for a browse sidebar and a title.
+            // Keep the side margins inside the viewport so the focused card can scale into them.
+            int side = getResources().getDimensionPixelSize(R.dimen.channel_hero_padding);
+            int vertical = Math.round(16 * getResources().getDisplayMetrics().density);
+            mContentGrid.setClipToPadding(false);
+            mContentGrid.setPadding(side, vertical, side, vertical);
+            mContentGrid.setWindowAlignment(VerticalGridView.WINDOW_ALIGN_LOW_EDGE);
+            mContentGrid.setWindowAlignmentOffsetPercent(0);
+            mContentGrid.setWindowAlignmentOffset(vertical);
+            mContentGrid.setItemAlignmentOffsetPercent(0);
+        }
         mContentZone.addView(mGridHolder.view, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        attachHeroCollapse();
+        mContentZone.getViewTreeObserver().addOnGlobalFocusChangeListener(mFocusListener);
 
         // An empty adapter so the grid is measurable and the listeners are attached before the first
         // group arrives; update() replaces it with the real one.
@@ -375,108 +397,24 @@ public class ChannelFragment extends Fragment implements ChannelView {
         bindContentAdapter();
     }
 
-    /**
-     * GRTubeYou: make the hero slide away as the videos scroll.
-     *
-     * <p>HOW IT WORKS, and why there is still only one scroller. The content fills the whole body
-     * and the hero floats over it. The content's top padding is set to the hero's height, so the
-     * first row starts BELOW the hero instead of behind it, and the grid does not clip inside that
-     * padding - which is what lets a card be revealed under the hero as it moves rather than being
-     * cut off at the body's top edge. Then the hero is translated up by however far the content has
-     * scrolled, capped at its own height.
-     *
-     * <p>The hero's offset is therefore a function of the scroll position and nothing else. It is
-     * never set independently, so it cannot drift from the content - which is the failure mode of
-     * a second, nested scroller, and the reason this is done this way rather than by putting the
-     * hero and the grid inside one scrolling column.
-     *
-     * <p>Scrolling back up brings it back. Not a one-way hide: on a page whose header is taller than
-     * the space left for content, hiding it permanently would leave no way to see who the channel is
-     * again without leaving and re-entering the page.
-     */
-    private void attachHeroCollapse() {
-        if (mContentGrid == null || mHeroZone == null) {
+    private void updateHeaderVisibility() {
+        if (mHeroHolder == null) {
             return;
         }
-
-        // clipToPadding=false is the load-bearing line here. With the default, cards are clipped at
-        // the padding edge and the space the hero vacates stays empty black as it slides up.
-        mContentGrid.setClipToPadding(false);
-        mContentGrid.setPadding(0, currentHeroHeight(), 0, 0);
-
-        mContentGrid.addOnScrollListener(new RecyclerView.OnScrollListener() {
-            @Override
-            public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
-                // dy is the change; the collapse is an absolute position, so it moves by dy and is
-                // then clamped. Reading the absolute value here instead would make the header lag
-                // one frame behind the content.
-                mHeroCollapse = clampCollapse(mHeroCollapse + dy);
-                applyHeroCollapse();
-            }
-        });
+        View root = mHeroHolder.view;
+        boolean browsing = mContentZone.hasFocus() || root.findViewById(R.id.channel_filters_container).hasFocus();
+        boolean hasBanner = mChannelPresenter.getChannelHeader() != null
+                && mChannelPresenter.getChannelHeader().getBannerUrl() != null;
+        root.findViewById(R.id.channel_hero_banner).setVisibility(
+                !browsing && hasBanner && (mChannelPresenter.getSelectedTabIndex() <= 0 || mHeaderZone.hasFocus()) ? View.VISIBLE : View.GONE);
+        root.findViewById(R.id.channel_hero_identity).setVisibility(
+                !browsing && hasChannelInHero() ? View.VISIBLE : View.GONE);
     }
 
-    /**
-     * GRTubeYou: the hero's height, or 0 before it has been measured.
-     *
-     * <p>Zero rather than a guess. Using a guess here would put the first row at the wrong place on
-     * the very first frame and then move it once the real height arrived.
-     */
-    private int currentHeroHeight() {
-        return mHeroZone != null && mHeroZone.getHeight() > 0 ? mHeroZone.getHeight() : 0;
-    }
-
-    private int clampCollapse(int value) {
-        return Math.max(0, Math.min(value, currentHeroHeight()));
-    }
-
-    private void applyHeroCollapse() {
-        if (mHeroZone == null) {
-            return;
-        }
-
-        mHeroZone.setTranslationY(-mHeroCollapse);
-    }
-
-    /**
-     * GRTubeYou: re-clamp and re-pad after the hero has been re-bound.
-     *
-     * <p>Called from mountHero, because the hero's height changes when the tabs arrive and again
-     * when the header from its own request arrives. Without this the padding would be left at
-     * whatever the hero measured the first time, and a hero that grew would either cover the first
-     * row or leave a gap under itself - both depending on which way the numbers moved.
-     *
-     * <p>The padding only ever moves when the hero's height changed. Re-applying the same padding on
-     * an unrelated re-bind would be harmless for the grid, but the collapse is re-clamped in the
-     * same place so that a hero that SHRANK - a channel with no description and no links - cannot
-     * leave the header stuck half off the screen.
-     */
-    private void syncHeroCollapse() {
-        if (mHeroZone == null || mContentGrid == null) {
-            return;
-        }
-
-        // getHeight() is still the old one here: this runs during the re-bind, before layout, so the
-        // height the hero is ABOUT to have is not known either. A post() was tried first and was
-        // not reliable - measured on the emulator the padding stayed 0 and the first row of cards
-        // was drawn over the tab row, because the runnable landed before the hero had been laid out
-        // on that pass. So the number is taken from the layout pass itself, whenever it happens and
-        // however many times the hero's height changes.
-        //
-        // The listener is added once and stays: the hero's height changes at least twice while the
-        // page is open - the tabs arrive, then the header from its own request - and a one-shot would
-        // only ever catch the first of them.
-        if (mHeroLayoutListener == null) {
-            mHeroLayoutListener = (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-                if (bottom - top > 0 && mContentGrid != null) {
-                    mContentGrid.setPadding(0, bottom - top, 0, 0);
-                    mHeroCollapse = clampCollapse(mHeroCollapse);
-                    applyHeroCollapse();
-                }
-            };
-
-            mHeroZone.addOnLayoutChangeListener(mHeroLayoutListener);
-        }
+    @Override
+    public void onDestroyView() {
+        mContentZone.getViewTreeObserver().removeOnGlobalFocusChangeListener(mFocusListener);
+        super.onDestroyView();
     }
 
     /**
@@ -527,7 +465,7 @@ public class ChannelFragment extends Fragment implements ChannelView {
         List<String> titles = new ArrayList<>();
 
         for (ChannelTab tab : tabs) {
-            titles.add(tab.getTitle());
+            titles.add(channelTabTitle(tab));
         }
 
         ChannelPills pills = new ChannelPills();
@@ -537,6 +475,19 @@ public class ChannelFragment extends Fragment implements ChannelView {
         // GRTubeYou: text with a rule, not a chip. See ChannelPills.Style.
         pills.style = ChannelPills.Style.TAB;
         return pills;
+    }
+
+    private String channelTabTitle(ChannelTab tab) {
+        String language = getResources().getConfiguration().locale.getLanguage();
+        if ("ru".equals(language) || "en".equals(language)) {
+            // WEB tab params start with the encoded section name. The suffix varies by request.
+            String params = tab.getParams();
+            if (params.startsWith("EghmZWF0dXJlZ")) return getString(R.string.header_home);
+            if (params.startsWith("EgZ2aWRlb3")) return getString(R.string.channel_tab_videos);
+            if (params.startsWith("EgZzaG9ydH")) return getString(R.string.header_shorts);
+            if (params.startsWith("EglwbGF5bGlzdH")) return getString(R.string.header_playlists);
+        }
+        return tab.getTitle();
     }
 
     @Nullable
@@ -592,12 +543,30 @@ public class ChannelFragment extends Fragment implements ChannelView {
             return;
         }
 
-        // The group knows whether it is videos or shorts; that choice is made by the data, not by the
-        // layout. Step 4 gives shorts their own grid in this same zone - for now they arrive here,
-        // exactly as they did in beta25.
+        if (mContentAdapter != null && mContentAdapter.size() > 0) {
+            switch (group.getAction()) {
+                case VideoGroup.ACTION_SYNC:
+                    mContentAdapter.sync(group);
+                    return;
+                case VideoGroup.ACTION_REMOVE:
+                    mContentAdapter.remove(group);
+                    return;
+                case VideoGroup.ACTION_REMOVE_AUTHOR:
+                    mContentAdapter.removeAuthor(group);
+                    return;
+                case VideoGroup.ACTION_APPEND:
+                case VideoGroup.ACTION_PREPEND:
+                    mContentAdapter.add(group);
+                    return;
+            }
+        }
+        if (mContentGrid != null) {
+            int width = group.isShorts() ? R.dimen.shorts_card_width : R.dimen.card_width;
+            mContentGrid.setNumColumns(Math.max(1, GridFragmentHelper.getMaxColsNum(
+                    requireContext(), width, MainUIData.instance(requireContext()).getVideoGridScale())));
+        }
         mContentAdapter = new VideoGroupObjectAdapter(group,
                 group.isShorts() ? mShortsPresenter : mCardPresenter);
-
         bindContentAdapter();
 
         // GRTubeYou: THE HERO IS RE-BOUND HERE, and it has to be.

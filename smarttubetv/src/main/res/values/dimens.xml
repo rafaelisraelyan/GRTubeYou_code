@@ -54,7 +54,7 @@
      itself twice, 27dp above and 27dp below, which is 114dp. Both come from Leanback's values.xml
      (lb_search_bar_height, lb_search_bar_padding_top). If either changes upstream this follows by
      being replaced, and until then it is exactly what the bar occupies. -->
-<dimen name="channel_header_height">114dp</dimen>
+<dimen name="channel_header_height">76dp</dimen>
 
     <!-- GRTubeYou: the channel hero - the block at the top of every channel page.
          Numbers derived from the reference by the same proportion used for the pills above:
@@ -81,7 +81,7 @@
          floor", against the brief's 54-60px. The brief is 56px, which is above the floor, so the
          argument was defending something the brief does not ask for.
     -->
-    <dimen name="channel_hero_banner_height">100dp</dimen>
+    <dimen name="channel_hero_banner_height">118dp</dimen>
     <dimen name="channel_hero_banner_radius">13dp</dimen>
     <dimen name="channel_hero_avatar_size">80dp</dimen>
     <dimen name="channel_hero_avatar_border">4dp</dimen>
@@ -120,7 +120,7 @@
     <!-- The pills. 26dp = 52px tall with a 13dp = 26px radius, so the radius closes the shape into
          a capsule; the radius was 20dp against a 40dp pill, which also closed but left the pill
          twice as tall as the brief's buttons. -->
-    <dimen name="channel_sort_pill_height">26dp</dimen>
+    <dimen name="channel_sort_pill_height">32dp</dimen>
     <dimen name="channel_sort_pill_gap">12dp</dimen>
     <dimen name="channel_sort_pill_padding">16dp</dimen>
 
@@ -130,9 +130,9 @@
          here. 21sp at density 2.0 is 42px.
          The rule is 4px, the reference's, and the space reserved for it is inside the label's own
          height so selecting a different section cannot resize the row. -->
-    <dimen name="channel_tab_text_size">21sp</dimen>
-    <dimen name="channel_tab_gap">26dp</dimen>
-    <dimen name="channel_tab_padding">4dp</dimen>
+    <dimen name="channel_tab_text_size">18sp</dimen>
+    <dimen name="channel_tab_gap">16dp</dimen>
+    <dimen name="channel_tab_padding">8dp</dimen>
     <dimen name="channel_tab_rule_space">8dp</dimen>
     <dimen name="channel_tab_rule_height">2dp</dimen>
     <dimen name="channel_tabs_top_gap">14dp</dimen>

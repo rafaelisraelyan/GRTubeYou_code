@@ -165,7 +165,17 @@ public class ChannelHeroPresenter extends RowPresenter {
         }
 
         if (hero.filters != null) {
-            hero.filters.bind(root.findViewById(R.id.channel_filters_container), root.findViewById(R.id.channel_hero_divider));
+            LinearLayout filters = root.findViewById(R.id.channel_filters_container);
+            hero.filters.bind(filters, root.findViewById(R.id.channel_hero_divider));
+            LinearLayout tabs = root.findViewById(R.id.channel_tabs_container);
+            for (int i = 0; i < tabs.getChildCount(); i++) {
+                tabs.getChildAt(i).setOnKeyListener((v, key, event) ->
+                        key == android.view.KeyEvent.KEYCODE_DPAD_DOWN
+                                && event.getAction() == android.view.KeyEvent.ACTION_DOWN
+                                && filters.getChildCount() > 0
+                                && filters.getChildAt(Math.max(0, Math.min(hero.filters.selectedIndex,
+                                        filters.getChildCount() - 1))).requestFocus());
+            }
         } else {
             root.findViewById(R.id.channel_filters_container).setVisibility(View.GONE);
             root.findViewById(R.id.channel_hero_divider).setVisibility(View.GONE);
@@ -482,7 +492,9 @@ public class ChannelHeroPresenter extends RowPresenter {
 
         if (hasFocus) {
             strokeWidth = Math.round(context.getResources().getDisplayMetrics().density * 3);
-            strokeColor = context.getColor(R.color.channel_hero_subscribe);
+            fill = 0xFF61B7FF;
+            text = 0xFF101010;
+            strokeColor = 0xFFFFFFFF;
         }
 
         GradientDrawable drawable = new GradientDrawable();
