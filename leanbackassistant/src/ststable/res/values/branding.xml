@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ChannelLogoUtils needs a bitmap. Reuse the launcher's PNG for TV recommendations. -->
+    <item type="drawable" name="generic_channels">@mipmap/grtubeyou_icon</item>
+</resources>

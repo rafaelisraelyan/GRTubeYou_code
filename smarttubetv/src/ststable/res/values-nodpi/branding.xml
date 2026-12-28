@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Override the legacy nodpi assets from main, including the optional launcher alias. -->
+    <item type="mipmap" name="app_icon">@mipmap/grtubeyou_icon</item>
+    <item type="mipmap" name="app_icon_alt">@mipmap/grtubeyou_icon</item>
+    <item type="mipmap" name="app_banner">@mipmap/grtubeyou_banner</item>
+</resources>
